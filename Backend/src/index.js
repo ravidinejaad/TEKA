@@ -15,6 +15,7 @@ import quizAttemptRoutes from './routes/quizAttemptRoutes.js';
 import resultsRoutes from './routes/resultsRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import teacherRoutes from './routes/teacherRoutes.js';
 
 // Load environment variables
 dotenv.config();
@@ -58,6 +59,7 @@ app.use('/api/quiz-attempts', quizAttemptRoutes);
 app.use('/api/results', resultsRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/teacher', teacherRoutes);
 
 // ============================================
 // Error Handling

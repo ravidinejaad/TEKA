@@ -314,3 +314,198 @@ export async function getSystemHealth(req, res) {
     });
   }
 }
+
+// Get all users (admin only)
+export async function getAllUsers(req, res) {
+  try {
+    const { search, role } = req.query;
+
+    let sql = `
+      SELECT 
+        id_user as id,
+        nama as name,
+        email,
+        role,
+        status_aktif,
+        created_at as createdAt,
+        updated_at as updatedAt
+      FROM users
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (search) {
+      sql += ` AND (nama LIKE ? OR email LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    if (role) {
+      sql += ` AND role = ?`;
+      params.push(role);
+    }
+
+    sql += ` ORDER BY created_at DESC`;
+
+    const users = await query(sql, params);
+
+    res.json({
+      success: true,
+      data: users,
+    });
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar pengguna',
+      error: error.message,
+    });
+  }
+}
+
+// Delete user (admin only)
+export async function deleteUser(req, res) {
+  try {
+    const { id } = req.params;
+
+    // Check if user exists
+    const user = await queryOne(`SELECT id_user FROM users WHERE id_user = ?`, [id]);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pengguna tidak ditemukan',
+      });
+    }
+
+    // Prevent deleting yourself
+    if (parseInt(id) === req.user.id_user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Anda tidak dapat menghapus akun Anda sendiri',
+      });
+    }
+
+    await query(`DELETE FROM users WHERE id_user = ?`, [id]);
+
+    res.json({
+      success: true,
+      message: 'Pengguna berhasil dihapus',
+    });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus pengguna',
+      error: error.message,
+    });
+  }
+}
+
+// Get all categories (admin only)
+export async function getAllCategories(req, res) {
+  try {
+    const { search } = req.query;
+
+    let sql = `
+      SELECT 
+        id_kategori as id,
+        nama_kategori as name,
+        created_at as createdAt
+      FROM categories
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (search) {
+      sql += ` AND nama_kategori LIKE ?`;
+      params.push(`%${search}%`);
+    }
+
+    sql += ` ORDER BY nama_kategori ASC`;
+
+    const categories = await query(sql, params);
+
+    res.json({
+      success: true,
+      data: categories,
+    });
+  } catch (error) {
+    console.error('Error fetching categories:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Create category (admin only)
+export async function createCategory(req, res) {
+  try {
+    const { name } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kategori wajib diisi',
+      });
+    }
+
+    const result = await query(
+      `INSERT INTO categories (nama_kategori) VALUES (?)`,
+      [name.trim()]
+    );
+
+    const newCategory = {
+      id: result.insertId,
+      name: name.trim(),
+      createdAt: new Date(),
+    };
+
+    res.status(201).json({
+      success: true,
+      message: 'Kategori berhasil dibuat',
+      data: newCategory,
+    });
+  } catch (error) {
+    console.error('Error creating category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Delete category (admin only)
+export async function deleteCategory(req, res) {
+  try {
+    const { id } = req.params;
+
+    const category = await queryOne(
+      `SELECT id_kategori FROM categories WHERE id_kategori = ?`,
+      [id]
+    );
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kategori tidak ditemukan',
+      });
+    }
+
+    await query(`DELETE FROM categories WHERE id_kategori = ?`, [id]);
+
+    res.json({
+      success: true,
+      message: 'Kategori berhasil dihapus',
+    });
+  } catch (error) {
+    console.error('Error deleting category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus kategori',
+      error: error.message,
+    });
+  }
+}
