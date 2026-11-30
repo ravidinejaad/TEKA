@@ -9,45 +9,113 @@ import {
   History,
   User,
   LogOut,
+  Users,
+  FolderTree,
+  BarChart3,
+  Settings,
 } from 'lucide-react';
 
 export default function Sidebar({ onCloseMobile }) {
   const { user, logout } = useAuth();
   const isTeacher = user?.role === 'teacher';
+  const isAdmin = user?.role === 'admin';
 
-  const navItems = [
-    {
-      to: '/dashboard',
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      end: true,
-    },
-    {
-      to: '/dashboard/classes',
-      label: 'Kelas',
-      icon: GraduationCap,
-    },
-    {
-      to: '/dashboard/my-quizzes',
-      label: isTeacher ? 'Kuis Saya' : 'Kuis Terdaftar',
-      icon: BookOpen,
-    },
-    {
-      to: '/dashboard/history',
-      label: 'Riwayat Kuis',
-      icon: History,
-    },
-    {
-      to: '/dashboard/profile',
-      label: 'Profil Akun',
-      icon: User,
-    },
-  ];
+  // Different menu items based on role
+  const getNavItems = () => {
+    if (isAdmin) {
+      return [
+        {
+          to: '/admin/dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          end: true,
+        },
+        {
+          to: '/admin/users',
+          label: 'Kelola Pengguna',
+          icon: Users,
+        },
+        {
+          to: '/admin/categories',
+          label: 'Kategori',
+          icon: FolderTree,
+        },
+        {
+          to: '/admin/analytics',
+          label: 'Analitik',
+          icon: BarChart3,
+        },
+        {
+          to: '/admin/settings',
+          label: 'Pengaturan',
+          icon: Settings,
+        },
+      ];
+    }
+
+    if (isTeacher) {
+      return [
+        {
+          to: '/teacher/dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          end: true,
+        },
+        {
+          to: '/teacher/classes',
+          label: 'Kelas Saya',
+          icon: GraduationCap,
+        },
+        {
+          to: '/teacher/quizzes',
+          label: 'Kuis Saya',
+          icon: BookOpen,
+        },
+        {
+          to: '/teacher/profile',
+          label: 'Profil Akun',
+          icon: User,
+        },
+      ];
+    }
+
+    // Student menu
+    return [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        end: true,
+      },
+      {
+        to: '/dashboard/classes',
+        label: 'Kelas',
+        icon: GraduationCap,
+      },
+      {
+        to: '/dashboard/quizzes',
+        label: 'Kuis Terdaftar',
+        icon: BookOpen,
+      },
+      {
+        to: '/dashboard/history',
+        label: 'Riwayat Kuis',
+        icon: History,
+      },
+      {
+        to: '/dashboard/profile',
+        label: 'Profil Akun',
+        icon: User,
+      },
+    ];
+  };
+
+  const navItems = getNavItems();
 
   return (
     <aside className="w-64 h-full bg-white border-r border-slate-200 flex flex-col justify-between p-4 select-none">
       <div className="space-y-4">
-        {/* Brand Header (Only for Dashboard, No Link to Landing Page) */}
+        {/* Brand Header */}
         <div className="flex items-center gap-2.5 px-3 py-3 border-b border-slate-100">
           <div className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center font-extrabold text-base shadow-md shadow-purple-200 shrink-0">
             T
@@ -57,7 +125,7 @@ export default function Sidebar({ onCloseMobile }) {
               TEKA
             </span>
             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-              Dashboard
+              {isAdmin ? 'Admin' : isTeacher ? 'Pengajar' : 'Pelajar'}
             </span>
           </div>
         </div>
@@ -112,12 +180,12 @@ export default function Sidebar({ onCloseMobile }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-slate-900 truncate">{user?.nama || 'Pengguna'}</p>
             <p className="text-[10px] font-bold text-purple-700 capitalize">
-              {user?.role === 'teacher' ? 'Tenaga Pengajar' : 'Pelajar'}
+              {isAdmin ? 'Administrator' : isTeacher ? 'Tenaga Pengajar' : 'Pelajar'}
             </p>
           </div>
         </div>
 
-        {/* Logout Button: High Contrast Solid Red Background & Crisp White Text */}
+        {/* Logout Button */}
         <button
           type="button"
           onClick={logout}

@@ -120,7 +120,7 @@ export default function App() {
               path="/teacher" 
               element={
                 <ProtectedRoute allowedRoles={['teacher']}>
-                  <DashboardLayout />
+                  <AdminLayout />
                 </ProtectedRoute>
               }
             >
