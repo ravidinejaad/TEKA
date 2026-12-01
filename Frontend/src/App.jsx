@@ -36,6 +36,9 @@ import TeacherDashboard from './pages/teacher/TeacherDashboard';
 import TeacherClassesPage from './pages/teacher/TeacherClassesPage';
 import TeacherQuizzesPage from './pages/teacher/TeacherQuizzesPage';
 
+// Debug Page
+import DebugPage from './pages/DebugPage';
+
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isAuthenticated } = useAuth();
@@ -65,6 +68,9 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            
+            {/* Debug Route - Accessible when logged in */}
+            <Route path="/debug" element={<DebugPage />} />
 
             {/* Quiz Play & Result (accessible after starting quiz) */}
             <Route 
