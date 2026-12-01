@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Plus, Trash2, Edit2, Search, Eye } from 'lucide-react';
-import api from '../../utils/api';
+import { teacherAPI } from '../../utils/api';
+import Button from '../../components/ui/Button';
 
 export default function TeacherQuizzesPage() {
   const [quizzes, setQuizzes] = useState([]);
@@ -8,7 +9,8 @@ export default function TeacherQuizzesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [newQuiz, setNewQuiz] = useState({ title: '', description: '', categoryId: '' });
+  const [submitting, setSubmitting] = useState(false);
+  const [newQuiz, setNewQuiz] = useState({ judul: '', deskripsi: '', id_kelas: '' });
 
   useEffect(() => {
     fetchQuizzes();
@@ -17,11 +19,11 @@ export default function TeacherQuizzesPage() {
   const fetchQuizzes = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/teacher/quizzes');
-      setQuizzes(response.data.data || []);
+      const response = await teacherAPI.getQuizzes({ search: searchTerm });
+      setQuizzes(response.data || []);
       setError(null);
     } catch (err) {
-      setError('Failed to fetch quizzes');
+      setError(err.message || 'Gagal mengambil kuis');
       console.error(err);
     } finally {
       setLoading(false);
@@ -30,146 +32,178 @@ export default function TeacherQuizzesPage() {
 
   const handleAddQuiz = async (e) => {
     e.preventDefault();
-    if (!newQuiz.title.trim()) return;
+    if (!newQuiz.judul.trim()) return;
 
     try {
-      const response = await api.post('/teacher/quizzes', newQuiz);
-      setQuizzes([...quizzes, response.data.data]);
-      setNewQuiz({ title: '', description: '', categoryId: '' });
+      setSubmitting(true);
+      const response = await teacherAPI.createQuiz(newQuiz);
+      setQuizzes([...quizzes, response.data]);
+      setNewQuiz({ judul: '', deskripsi: '', id_kelas: '' });
       setShowForm(false);
+      setError(null);
     } catch (err) {
-      setError('Failed to add quiz');
+      setError('Gagal menambahkan kuis');
+      console.error(err);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (quizId) => {
-    if (window.confirm('Are you sure you want to delete this quiz?')) {
+    if (window.confirm('Apakah Anda yakin ingin menghapus kuis ini?')) {
       try {
-        await api.delete(`/teacher/quizzes/${quizId}`);
-        setQuizzes(quizzes.filter(q => q.id !== quizId));
+        await teacherAPI.deleteQuiz(quizId);
+        setQuizzes(quizzes.filter(q => q.id !== quizId && q.id_kuis !== quizId));
       } catch (err) {
-        setError('Failed to delete quiz');
+        setError('Gagal menghapus kuis');
       }
     }
   };
 
   const filteredQuizzes = quizzes.filter(quiz =>
-    quiz.title.toLowerCase().includes(searchTerm.toLowerCase())
+    (quiz.judul || quiz.title || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  if (loading) return <div className="p-8">Loading...</div>;
+  if (loading) return <div className="p-8 text-center">Loading...</div>;
 
   return (
-    <div className="p-8">
-      <div className="mb-8 flex justify-between items-center">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          <BookOpen className="w-8 h-8" />
-          My Quizzes
-        </h1>
-        <button
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold flex items-center gap-2 text-slate-900">
+            <BookOpen className="w-8 h-8" />
+            Kuis Saya
+          </h1>
+          <p className="text-slate-600 mt-2">Kelola semua kuis yang Anda buat</p>
+        </div>
+        <Button
+          variant="primary"
+          size="md"
+          icon={Plus}
           onClick={() => setShowForm(!showForm)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
         >
-          <Plus className="w-4 h-4" />
-          Create Quiz
-        </button>
+          Buat Kuis
+        </Button>
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-100 text-red-700 rounded-lg">
+        <div className="p-4 bg-red-100 text-red-700 rounded-lg border border-red-300">
           {error}
         </div>
       )}
 
       {showForm && (
-        <form onSubmit={handleAddQuiz} className="mb-6 p-4 bg-gray-50 rounded-lg">
-          <div className="space-y-3">
+        <form onSubmit={handleAddQuiz} className="p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-900 mb-2">Judul Kuis</label>
             <input
               type="text"
-              placeholder="Quiz title..."
-              value={newQuiz.title}
-              onChange={(e) => setNewQuiz({ ...newQuiz, title: e.target.value })}
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Contoh: Ulangan Harian Biologi"
+              value={newQuiz.judul}
+              onChange={(e) => setNewQuiz({ ...newQuiz, judul: e.target.value })}
+              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               required
             />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-900 mb-2">Deskripsi (Opsional)</label>
             <textarea
-              placeholder="Description..."
-              value={newQuiz.description}
-              onChange={(e) => setNewQuiz({ ...newQuiz, description: e.target.value })}
-              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              placeholder="Deskripsi kuis..."
+              value={newQuiz.deskripsi}
+              onChange={(e) => setNewQuiz({ ...newQuiz, deskripsi: e.target.value })}
+              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
               rows="3"
             />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-              >
-                Create
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowForm(false)}
-                className="px-4 py-2 bg-gray-400 text-white rounded-lg hover:bg-gray-500 transition"
-              >
-                Cancel
-              </button>
-            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={submitting}
+            >
+              {submitting ? 'Menyimpan...' : 'Buat Kuis'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => setShowForm(false)}
+            >
+              Batal
+            </Button>
           </div>
         </form>
       )}
 
       <div className="mb-6 flex gap-4">
         <div className="flex-1 relative">
-          <Search className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
+          <Search className="absolute left-3 top-3 w-5 h-5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search quizzes..."
+            placeholder="Cari kuis..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
           />
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="bg-white rounded-lg shadow border border-slate-200 overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50">
+          <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Title</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Questions</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Created</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Actions</th>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-slate-700">Judul</th>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-slate-700">Soal</th>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-slate-700">Status</th>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-slate-700">Dibuat</th>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-slate-700">Aksi</th>
             </tr>
           </thead>
-          <tbody>
-            {filteredQuizzes.map((quiz) => (
-              <tr key={quiz.id} className="border-t hover:bg-gray-50">
-                <td className="px-6 py-4 text-sm">{quiz.title}</td>
-                <td className="px-6 py-4 text-sm">{quiz.questionCount || 0}</td>
-                <td className="px-6 py-4 text-sm">{new Date(quiz.createdAt).toLocaleDateString()}</td>
-                <td className="px-6 py-4 text-sm flex gap-2">
-                  <button className="p-2 hover:bg-gray-200 rounded-lg transition">
-                    <Eye className="w-4 h-4" />
-                  </button>
-                  <button className="p-2 hover:bg-gray-200 rounded-lg transition">
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(quiz.id)}
-                    className="p-2 hover:bg-red-100 rounded-lg transition text-red-600"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+          <tbody className="divide-y divide-slate-200">
+            {filteredQuizzes.length > 0 ? (
+              filteredQuizzes.map((quiz) => (
+                <tr key={quiz.id_kuis || quiz.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="px-6 py-4 text-sm font-medium text-slate-900">{quiz.judul || quiz.title}</td>
+                  <td className="px-6 py-4 text-sm text-slate-600">{quiz.questionCount || 0}</td>
+                  <td className="px-6 py-4 text-sm">
+                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+                      quiz.status === 'published' ? 'bg-green-100 text-green-700' :
+                      quiz.status === 'draft' ? 'bg-yellow-100 text-yellow-700' :
+                      'bg-slate-100 text-slate-700'
+                    }`}>
+                      {quiz.status || 'draft'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-sm text-slate-600">
+                    {new Date(quiz.createdAt || quiz.created_at).toLocaleDateString('id-ID')}
+                  </td>
+                  <td className="px-6 py-4 text-sm flex gap-2">
+                    <button className="p-2 hover:bg-slate-100 rounded-lg transition text-slate-600" title="Lihat">
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button className="p-2 hover:bg-slate-100 rounded-lg transition text-slate-600" title="Edit">
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(quiz.id_kuis || quiz.id)}
+                      className="p-2 hover:bg-red-100 rounded-lg transition text-red-600"
+                      title="Hapus"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="5" className="px-6 py-8 text-center text-slate-500">
+                  Tidak ada kuis ditemukan
                 </td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
-        {filteredQuizzes.length === 0 && (
-          <div className="p-8 text-center text-gray-500">
-            No quizzes found
-          </div>
-        )}
       </div>
     </div>
   );

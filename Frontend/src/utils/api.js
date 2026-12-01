@@ -153,7 +153,21 @@ export const adminAPI = {
   getTeacherRankings: (params) => API.get('/admin/teachers/rankings', { params }),
   getStudentActivity: (params) => API.get('/admin/students/activity', { params }),
   getHealth: () => API.get('/admin/health'),
-  getAllUsers: (params) => API.get('/users/all', { params }),
-  updateUserStatus: (id, status_aktif) => API.put(`/users/${id}/status`, { status_aktif }),
+  getAllUsers: (params) => API.get('/admin/users', { params }),
+  deleteUser: (id) => API.delete(`/admin/users/${id}`),
+  getAllCategories: (params) => API.get('/admin/categories', { params }),
+  createCategory: (data) => API.post('/admin/categories', data),
+  deleteCategory: (id) => API.delete(`/admin/categories/${id}`),
+};
+
+// Teacher
+export const teacherAPI = {
+  getStats: () => API.get('/teacher/stats'),
+  getClasses: (params) => API.get('/teacher/classes', { params }),
+  createClass: (data) => API.post('/teacher/classes', data),
+  deleteClass: (id) => API.delete(`/teacher/classes/${id}`),
+  getQuizzes: (params) => API.get('/teacher/quizzes', { params }),
+  createQuiz: (data) => API.post('/teacher/quizzes', data),
+  deleteQuiz: (id) => API.delete(`/teacher/quizzes/${id}`),
 };
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart3, Users, BookOpen, TrendingUp } from 'lucide-react';
-import api from '../../utils/api';
+import { teacherAPI } from '../../utils/api';
 
 export default function TeacherDashboard() {
   const [stats, setStats] = useState({
@@ -19,83 +19,91 @@ export default function TeacherDashboard() {
   const fetchTeacherStats = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/teacher/stats');
-      setStats(response.data.data || stats);
+      const response = await teacherAPI.getStats();
+      setStats(response.data || stats);
       setError(null);
     } catch (err) {
-      setError('Failed to fetch teacher statistics');
+      setError(err.message || 'Gagal mengambil statistik');
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) return <div className="p-8">Loading...</div>;
+  if (loading) return <div className="p-8 text-center">Loading...</div>;
 
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Teacher Dashboard</h1>
-        <p className="text-gray-600">Welcome back! Here's your teaching overview.</p>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900">Dashboard Pengajar</h1>
+        <p className="text-slate-600 mt-2">Selamat datang! Berikut ringkasan aktivitas Anda</p>
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-100 text-red-700 rounded-lg">
+        <div className="p-4 bg-red-100 text-red-700 rounded-lg border border-red-300">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-gray-600 text-sm font-semibold">Total Students</p>
-              <p className="text-3xl font-bold mt-2">{stats.totalStudents}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200 hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-3 rounded-lg bg-blue-50">
+              <Users className="w-6 h-6 text-blue-600" />
             </div>
-            <Users className="w-12 h-12 text-blue-500 opacity-80" />
           </div>
+          <h3 className="text-2xl font-bold text-slate-900 mb-1">{stats.totalStudents}</h3>
+          <p className="text-sm text-slate-600">Total Siswa</p>
         </div>
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-gray-600 text-sm font-semibold">Total Quizzes</p>
-              <p className="text-3xl font-bold mt-2">{stats.totalQuizzes}</p>
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200 hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-3 rounded-lg bg-green-50">
+              <BookOpen className="w-6 h-6 text-green-600" />
             </div>
-            <BookOpen className="w-12 h-12 text-green-500 opacity-80" />
           </div>
+          <h3 className="text-2xl font-bold text-slate-900 mb-1">{stats.totalQuizzes}</h3>
+          <p className="text-sm text-slate-600">Total Kuis</p>
         </div>
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-gray-600 text-sm font-semibold">Total Classes</p>
-              <p className="text-3xl font-bold mt-2">{stats.totalClasses}</p>
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200 hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-3 rounded-lg bg-purple-50">
+              <BarChart3 className="w-6 h-6 text-purple-600" />
             </div>
-            <BarChart3 className="w-12 h-12 text-purple-500 opacity-80" />
           </div>
+          <h3 className="text-2xl font-bold text-slate-900 mb-1">{stats.totalClasses}</h3>
+          <p className="text-sm text-slate-600">Total Kelas</p>
         </div>
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-gray-600 text-sm font-semibold">Average Score</p>
-              <p className="text-3xl font-bold mt-2">{stats.averageScore.toFixed(1)}%</p>
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200 hover:shadow-md transition-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <div className="p-3 rounded-lg bg-orange-50">
+              <TrendingUp className="w-6 h-6 text-orange-600" />
             </div>
-            <TrendingUp className="w-12 h-12 text-orange-500 opacity-80" />
           </div>
+          <h3 className="text-2xl font-bold text-slate-900 mb-1">{Math.round(stats.averageScore || 0)}%</h3>
+          <p className="text-sm text-slate-600">Nilai Rata-rata</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-bold mb-4">Recent Classes</h2>
-          <p className="text-gray-500">No classes yet</p>
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">Aktivitas Terbaru</h2>
+          <div className="space-y-4">
+            <div className="text-center py-8 text-slate-500">
+              <p>Belum ada aktivitas</p>
+            </div>
+          </div>
         </div>
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-bold mb-4">Recent Quizzes</h2>
-          <p className="text-gray-500">No quizzes yet</p>
+        <div className="bg-white p-6 rounded-lg shadow border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">Statistik Kuis</h2>
+          <div className="space-y-4">
+            <div className="text-center py-8 text-slate-500">
+              <p>Data statistik kuis akan ditampilkan di sini</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
