@@ -1,15 +1,25 @@
 import { query, queryOne, transaction } from '../database/connection.js';
 import { compareAnswers, normalizeString } from '../utils/stringUtils.js';
 
+// Fisher-Yates shuffle algorithm
+function shuffleArray(array) {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
 // Start quiz attempt
 export async function startQuizAttempt(req, res) {
   try {
     const userId = req.user.id_user;
-    const { id_kuis } = req.body;
+    const { id_kuis, kode_akses } = req.body;
 
     // Get quiz details
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses, acak_soal, acak_opsi FROM quizzes WHERE id_kuis = ?',
       [id_kuis]
     );
 
@@ -28,6 +38,25 @@ export async function startQuizAttempt(req, res) {
         message: 'Kuis belum dipublikasikan atau sudah ditutup',
         data: null
       });
+    }
+
+    // Check access code if required
+    if (quiz.memerlukan_kode) {
+      if (!kode_akses) {
+        return res.status(400).json({
+          success: false,
+          message: 'Kode akses diperlukan untuk mengikuti kuis ini',
+          data: null
+        });
+      }
+
+      if (kode_akses.toUpperCase() !== quiz.kode_akses) {
+        return res.status(403).json({
+          success: false,
+          message: 'Kode akses salah',
+          data: null
+        });
+      }
     }
 
     // Check if student is member of class
@@ -117,14 +146,31 @@ export async function startQuizAttempt(req, res) {
       [id_kuis]
     );
 
+    // Randomize questions if enabled
+    let orderedQuestions = [...questions];
+    if (quiz.acak_soal) {
+      orderedQuestions = shuffleArray(questions);
+    }
+
     // Get options for multiple choice questions
     const questionsWithOptions = await Promise.all(
-      questions.map(async (q) => {
+      orderedQuestions.map(async (q) => {
         if (q.jenis_soal === 'pilihan_ganda') {
-          const options = await query(
+          let options = await query(
             'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
             [q.id_soal]
           );
+          
+          // Randomize options if enabled
+          if (quiz.acak_opsi) {
+            options = shuffleArray(options);
+            // Re-label shuffled options (A, B, C, D)
+            options = options.map((opt, idx) => ({
+              ...opt,
+              label_opsi: String.fromCharCode(65 + idx)
+            }));
+          }
+          
           return { ...q, options };
         }
         return { ...q, options: [] };

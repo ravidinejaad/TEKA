@@ -36,19 +36,14 @@ export default function Sidebar({ onCloseMobile }) {
           icon: Users,
         },
         {
-          to: '/admin/categories',
-          label: 'Kategori',
-          icon: FolderTree,
+          to: '/admin/quizzes',
+          label: 'Pengelolaan Kuis',
+          icon: BookOpen,
         },
         {
-          to: '/admin/analytics',
-          label: 'Analitik',
-          icon: BarChart3,
-        },
-        {
-          to: '/admin/settings',
-          label: 'Pengaturan',
-          icon: Settings,
+          to: '/admin/classes',
+          label: 'Pengelolaan Kelas',
+          icon: GraduationCap,
         },
       ];
     }
@@ -62,6 +57,11 @@ export default function Sidebar({ onCloseMobile }) {
           end: true,
         },
         {
+          to: '/teacher/questions',
+          label: 'Bank Soal',
+          icon: BookOpen,
+        },
+        {
           to: '/teacher/classes',
           label: 'Kelas Saya',
           icon: GraduationCap,
@@ -69,7 +69,7 @@ export default function Sidebar({ onCloseMobile }) {
         {
           to: '/teacher/quizzes',
           label: 'Kuis Saya',
-          icon: BookOpen,
+          icon: FolderTree,
         },
         {
           to: '/teacher/profile',
@@ -88,14 +88,19 @@ export default function Sidebar({ onCloseMobile }) {
         end: true,
       },
       {
+        to: '/quizzes',
+        label: 'Jelajah Kuis',
+        icon: BookOpen,
+      },
+      {
         to: '/dashboard/classes',
-        label: 'Kelas',
+        label: 'Kelas Saya',
         icon: GraduationCap,
       },
       {
         to: '/dashboard/quizzes',
         label: 'Kuis Terdaftar',
-        icon: BookOpen,
+        icon: FolderTree,
       },
       {
         to: '/dashboard/history',

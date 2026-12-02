@@ -88,7 +88,10 @@ export const userAPI = {
   getProfile: () => API.get('/users/me'),
   getStats: () => API.get('/users/me/stats'),
   updateProfile: (data) => API.put('/users/me', data),
-  changePassword: (data) => API.put('/users/me/password', data),
+  changePassword: (data) => API.put('/users/me/password', {
+    oldPassword: data.currentPassword || data.oldPassword,
+    newPassword: data.newPassword
+  }),
   getHistory: (params) => API.get('/results/user/history', { params }),
   uploadAvatar: (formData) =>
     API.post('/users/upload-avatar', formData, {
@@ -124,8 +127,11 @@ export const classAPI = {
   getAll: (params) => API.get('/classes', { params }),
   getById: (id) => API.get(`/classes/${id}`),
   create: (data) => API.post('/classes', data),
+  update: (id, data) => API.put(`/classes/${id}`, data),
+  delete: (id) => API.delete(`/classes/${id}`),
   joinClass: (kode_kelas) => API.post('/classes/join', { kode_kelas }),
   getMembers: (id, params) => API.get(`/classes/${id}/members`, { params }),
+  removeMember: (classId, memberId) => API.delete(`/classes/${classId}/members/${memberId}`),
 };
 
 // Results & Leaderboards
@@ -135,6 +141,55 @@ export const resultAPI = {
   getLeaderboard: (classId, params) => API.get(`/results/leaderboard/classes/${classId}`, { params }),
   getUserHistory: (params) => API.get('/results/user/history', { params }),
   getUserStatistics: () => API.get('/results/user/statistics'),
+  getUserProgress: (params) => API.get('/results/user/progress', { params }),
+  exportQuizResults: (quizId, format = 'xlsx') => API.get(`/results/quizzes/${quizId}/export?format=${format}`, { responseType: 'blob' }),
+  exportLeaderboard: (classId, format = 'xlsx') => API.get(`/results/leaderboard/classes/${classId}/export?format=${format}`, { responseType: 'blob' }),
+};
+
+// Questions (Teacher)
+export const questionAPI = {
+  getAll: (params) => API.get('/questions', { params }),
+  getById: (id) => API.get(`/questions/${id}`),
+  create: (data) => API.post('/questions', data),
+  update: (id, data) => API.put(`/questions/${id}`, data),
+  delete: (id) => API.delete(`/questions/${id}`),
+  search: (params) => API.get('/questions/search', { params }),
+};
+
+// Admin
+export const adminAPI = {
+  getAnalytics: () => API.get('/admin/analytics'),
+  getDashboard: () => API.get('/admin/dashboard'),
+  getTeacherRankings: (params) => API.get('/admin/teachers/rankings', { params }),
+  getStudentActivity: (params) => API.get('/admin/students/activity', { params }),
+  getHealth: () => API.get('/admin/health'),
+  
+  // Users
+  getAllUsers: (params) => API.get('/admin/users', { params }),
+  createUser: (data) => API.post('/admin/users', data),
+  updateUser: (id, data) => API.put(`/admin/users/${id}`, data),
+  deleteUser: (id) => API.delete(`/admin/users/${id}`),
+  
+  // Classes (Full CRUD)
+  getAllClasses: (params) => API.get('/admin/classes', { params }),
+  getClassMembers: (classId) => API.get(`/admin/classes/${classId}/members`),
+  createClass: (data) => API.post('/admin/classes', data),
+  updateClass: (id, data) => API.put(`/admin/classes/${id}`, data),
+  deleteClass: (id) => API.delete(`/admin/classes/${id}`),
+  
+  // Quizzes (Full CRUD + Publish/Close)
+  getAllQuizzes: (params) => API.get('/admin/quizzes', { params }),
+  createQuiz: (data) => API.post('/admin/quizzes', data),
+  updateQuiz: (id, data) => API.put(`/admin/quizzes/${id}`, data),
+  deleteQuiz: (id) => API.delete(`/admin/quizzes/${id}`),
+  publishQuiz: (id) => API.put(`/admin/quizzes/${id}/publish`),
+  closeQuiz: (id) => API.put(`/admin/quizzes/${id}/close`),
+  
+  // Categories
+  getAllCategories: (params) => API.get('/admin/categories', { params }),
+  createCategory: (data) => API.post('/admin/categories', data),
+  updateCategory: (id, data) => API.put(`/admin/categories/${id}`, data),
+  deleteCategory: (id) => API.delete(`/admin/categories/${id}`),
 };
 
 // Notifications
@@ -146,20 +201,6 @@ export const notificationAPI = {
   delete: (id) => API.delete(`/notifications/${id}`),
 };
 
-// Admin
-export const adminAPI = {
-  getAnalytics: () => API.get('/admin/analytics'),
-  getDashboard: () => API.get('/admin/dashboard'),
-  getTeacherRankings: (params) => API.get('/admin/teachers/rankings', { params }),
-  getStudentActivity: (params) => API.get('/admin/students/activity', { params }),
-  getHealth: () => API.get('/admin/health'),
-  getAllUsers: (params) => API.get('/admin/users', { params }),
-  deleteUser: (id) => API.delete(`/admin/users/${id}`),
-  getAllCategories: (params) => API.get('/admin/categories', { params }),
-  createCategory: (data) => API.post('/admin/categories', data),
-  deleteCategory: (id) => API.delete(`/admin/categories/${id}`),
-};
-
 // Teacher
 export const teacherAPI = {
   getStats: () => API.get('/teacher/stats'),
@@ -169,5 +210,10 @@ export const teacherAPI = {
   getQuizzes: (params) => API.get('/teacher/quizzes', { params }),
   createQuiz: (data) => API.post('/teacher/quizzes', data),
   deleteQuiz: (id) => API.delete(`/teacher/quizzes/${id}`),
+  
+  // Question import & template
+  downloadTemplate: () => API.get('/teacher/questions/template', { responseType: 'blob' }),
+  importQuestions: (formData) => API.post('/teacher/questions/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
 };
-

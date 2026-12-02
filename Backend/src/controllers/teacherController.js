@@ -155,9 +155,13 @@ export async function getTeacherQuizzes(req, res) {
 export async function createClass(req, res) {
   try {
     const teacherId = req.user.id_user;
-    const { name, description } = req.body;
+    const { nama_kelas, deskripsi, name, description } = req.body;
 
-    if (!name || !name.trim()) {
+    // Support both field name formats
+    const namaKelas = nama_kelas || name;
+    const deskripsiKelas = deskripsi || description || '';
+
+    if (!namaKelas || !namaKelas.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Nama kelas wajib diisi',
@@ -170,13 +174,13 @@ export async function createClass(req, res) {
     const result = await query(
       `INSERT INTO classes (nama_kelas, deskripsi, kode_kelas, id_pengajar)
        VALUES (?, ?, ?, ?)`,
-      [name.trim(), description || '', kodeKelas, teacherId]
+      [namaKelas.trim(), deskripsiKelas, kodeKelas, teacherId]
     );
 
     const newClass = {
-      id: result.insertId,
-      name: name.trim(),
-      description: description || '',
+      id_kelas: result.insertId,
+      nama_kelas: namaKelas.trim(),
+      deskripsi: deskripsiKelas,
       kode_kelas: kodeKelas,
       createdAt: new Date(),
     };
@@ -236,26 +240,32 @@ export async function deleteClass(req, res) {
 export async function createQuiz(req, res) {
   try {
     const teacherId = req.user.id_user;
-    const { title, description, classId, durasiMenit } = req.body;
+    const { judul, deskripsi, id_kelas, durasi_menit, title, description, classId, durasiMenit } = req.body;
 
-    if (!title || !title.trim()) {
+    // Support both field name formats
+    const judulQuiz = judul || title;
+    const deskripsiQuiz = deskripsi || description || '';
+    const idKelas = id_kelas || classId;
+    const durasiMenitQuiz = durasi_menit || durasiMenit || 30;
+
+    if (!judulQuiz || !judulQuiz.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Judul kuis wajib diisi',
       });
     }
 
-    if (!classId) {
+    if (!idKelas) {
       return res.status(400).json({
         success: false,
-        message: 'Class ID wajib diisi',
+        message: 'ID kelas wajib diisi',
       });
     }
 
     // Verify teacher owns the class
     const classData = await queryOne(
       `SELECT id_kelas FROM classes WHERE id_kelas = ? AND id_pengajar = ?`,
-      [classId, teacherId]
+      [idKelas, teacherId]
     );
 
     if (!classData) {
@@ -272,16 +282,17 @@ export async function createQuiz(req, res) {
     const result = await query(
       `INSERT INTO quizzes (judul, deskripsi, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status)
        VALUES (?, ?, ?, ?, ?, ?, 'draft')`,
-      [title.trim(), description || '', classId, durasiMenit || 30, now, endTime]
+      [judulQuiz.trim(), deskripsiQuiz, idKelas, durasiMenitQuiz, now, endTime]
     );
 
     const newQuiz = {
-      id: result.insertId,
-      title: title.trim(),
-      description: description || '',
-      classId,
+      id_kuis: result.insertId,
+      judul: judulQuiz.trim(),
+      deskripsi: deskripsiQuiz,
+      id_kelas: idKelas,
       status: 'draft',
-      createdAt: new Date(),
+      durasi_menit: durasiMenitQuiz,
+      created_at: new Date(),
     };
 
     res.status(201).json({
@@ -291,6 +302,120 @@ export async function createQuiz(req, res) {
     });
   } catch (error) {
     console.error('Error creating quiz:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kuis',
+      error: error.message,
+    });
+  }
+}
+
+// Import questions from Excel/CSV
+export async function importQuestions(req, res) {
+  try {
+    const teacherId = req.user.id_user;
+    const { quizId } = req.body;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'File Excel/CSV tidak ditemukan'
+      });
+    }
+
+    if (!quizId) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID kuis wajib diisi'
+      });
+    }
+
+    // Verify quiz ownership
+    const quiz = await queryOne(
+      `SELECT q.id_kuis, c.id_pengajar 
+       FROM quizzes q
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       WHERE q.id_kuis = ?`,
+      [quizId]
+    );
+
+    if (!quiz || quiz.id_pengajar !== teacherId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses ke kuis ini'
+      });
+    }
+
+    // Parse Excel file
+    const { parseQuestionFile } = await import('../utils/excelHelper.js');
+    const questions = parseQuestionFile(req.file.buffer);
+
+    // Insert questions to database
+    let successCount = 0;
+    let errors = [];
+
+    for (const question of questions) {
+      try {
+        // Insert question
+        const result = await query(
+          `INSERT INTO questions (id_kuis, soal, jenis_soal, poin, pembahasan)
+           VALUES (?, ?, ?, ?, ?)`,
+          [quizId, question.soal, question.jenis_soal, question.poin, question.pembahasan]
+        );
+
+        const questionId = result.insertId;
+
+        // Insert options if exists
+        if (question.options && question.options.length > 0) {
+          for (let i = 0; i < question.options.length; i++) {
+            const option = question.options[i];
+            const isCorrect = option.label_opsi === question.jawaban_benar;
+
+            await query(
+              `INSERT INTO question_options (id_soal, label_opsi, teks_opsi, is_correct, urutan)
+               VALUES (?, ?, ?, ?, ?)`,
+              [questionId, option.label_opsi, option.teks_opsi, isCorrect, i + 1]
+            );
+          }
+        }
+
+        successCount++;
+      } catch (error) {
+        errors.push(`Soal "${question.soal.substring(0, 50)}...": ${error.message}`);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `${successCount} soal berhasil diimport`,
+      data: {
+        total: questions.length,
+        success: successCount,
+        failed: errors.length,
+        errors: errors.length > 0 ? errors : null
+      }
+    });
+  } catch (error) {
+    console.error('Import questions error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Gagal mengimport soal',
+      error: error.message
+    });
+  }
+}
+
+// Download template Excel
+export async function downloadTemplate(req, res) {
+  try {
+    const { generateQuestionTemplate } = await import('../utils/excelHelper.js');
+    const buffer = generateQuestionTemplate();
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename=Template_Import_Soal.xlsx');
+    res.send(buffer);
+  } catch (error) {
+    console.error('Download template error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal membuat kuis',

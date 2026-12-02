@@ -477,6 +477,59 @@ export async function createCategory(req, res) {
   }
 }
 
+// Update category (admin only)
+export async function updateCategory(req, res) {
+  try {
+    const { id } = req.params;
+    const { name } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kategori wajib diisi',
+      });
+    }
+
+    // Check if category exists
+    const category = await queryOne(
+      `SELECT id_kategori FROM categories WHERE id_kategori = ?`,
+      [id]
+    );
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kategori tidak ditemukan',
+      });
+    }
+
+    // Update category
+    await query(
+      `UPDATE categories SET nama_kategori = ? WHERE id_kategori = ?`,
+      [name.trim(), id]
+    );
+
+    const updatedCategory = {
+      id: parseInt(id),
+      name: name.trim(),
+      updatedAt: new Date(),
+    };
+
+    res.json({
+      success: true,
+      message: 'Kategori berhasil diupdate',
+      data: updatedCategory,
+    });
+  } catch (error) {
+    console.error('Error updating category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kategori',
+      error: error.message,
+    });
+  }
+}
+
 // Delete category (admin only)
 export async function deleteCategory(req, res) {
   try {
@@ -505,6 +558,561 @@ export async function deleteCategory(req, res) {
     res.status(500).json({
       success: false,
       message: 'Gagal menghapus kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Create user (admin only)
+export async function createUser(req, res) {
+  try {
+    const { nama, email, password, role } = req.body;
+
+    if (!nama || !email || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Semua field wajib diisi',
+      });
+    }
+
+    if (!['student', 'teacher', 'admin'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Role tidak valid',
+      });
+    }
+
+    // Check if email exists
+    const existing = await queryOne(
+      'SELECT id_user FROM users WHERE email = ?',
+      [email]
+    );
+
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: 'Email sudah terdaftar',
+      });
+    }
+
+    // Hash password
+    const bcrypt = await import('bcryptjs');
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Insert user
+    const result = await query(
+      'INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, ?)',
+      [nama, email, hashedPassword, role]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'User berhasil dibuat',
+      data: {
+        id: result.insertId,
+        nama,
+        email,
+        role,
+      },
+    });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat user',
+      error: error.message,
+    });
+  }
+}
+
+// Update user (admin only)
+export async function updateUser(req, res) {
+  try {
+    const { id } = req.params;
+    const { nama, email, password, role, status_aktif } = req.body;
+
+    // Check if user exists
+    const user = await queryOne(
+      'SELECT id_user FROM users WHERE id_user = ?',
+      [id]
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User tidak ditemukan',
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (nama) {
+      updates.push('nama = ?');
+      values.push(nama);
+    }
+
+    if (email) {
+      // Check if email already used by another user
+      const emailExists = await queryOne(
+        'SELECT id_user FROM users WHERE email = ? AND id_user != ?',
+        [email, id]
+      );
+
+      if (emailExists) {
+        return res.status(409).json({
+          success: false,
+          message: 'Email sudah digunakan user lain',
+        });
+      }
+
+      updates.push('email = ?');
+      values.push(email);
+    }
+
+    if (password) {
+      const bcrypt = await import('bcryptjs');
+      const hashedPassword = await bcrypt.hash(password, 10);
+      updates.push('password_hash = ?');
+      values.push(hashedPassword);
+    }
+
+    if (role && ['student', 'teacher', 'admin'].includes(role)) {
+      updates.push('role = ?');
+      values.push(role);
+    }
+
+    if (status_aktif !== undefined) {
+      updates.push('status_aktif = ?');
+      values.push(status_aktif);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tidak ada data yang diupdate',
+      });
+    }
+
+    values.push(id);
+    await query(
+      `UPDATE users SET ${updates.join(', ')} WHERE id_user = ?`,
+      values
+    );
+
+    const updatedUser = await queryOne(
+      'SELECT id_user as id, nama, email, role, status_aktif FROM users WHERE id_user = ?',
+      [id]
+    );
+
+    res.json({
+      success: true,
+      message: 'User berhasil diupdate',
+      data: updatedUser,
+    });
+  } catch (error) {
+    console.error('Error updating user:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate user',
+      error: error.message,
+    });
+  }
+}
+
+// Get all quizzes (admin only)
+export async function getAllQuizzes(req, res) {
+  try {
+    const { search, status, page = 1, limit = 20 } = req.query;
+
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, parseInt(limit) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    let whereConditions = ['1=1'];
+    let params = [];
+
+    if (search) {
+      whereConditions.push('(q.judul LIKE ? OR c.nama_kelas LIKE ? OR u.nama LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    if (status) {
+      whereConditions.push('q.status = ?');
+      params.push(status);
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get count
+    const countResult = await queryOne(
+      `SELECT COUNT(*) as total 
+       FROM quizzes q 
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}`,
+      params
+    );
+
+    // Get quizzes
+    const quizzes = await query(
+      `SELECT 
+        q.id_kuis as id,
+        q.judul as title,
+        q.deskripsi as description,
+        q.status,
+        q.durasi_menit,
+        q.waktu_mulai,
+        q.waktu_selesai,
+        q.created_at as createdAt,
+        c.id_kelas as classId,
+        c.nama_kelas as className,
+        u.id_user as teacherId,
+        u.nama as teacherName,
+        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis) as attemptCount,
+        (SELECT COUNT(*) FROM quiz_questions WHERE id_kuis = q.id_kuis) as questionCount
+       FROM quizzes q
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}
+       ORDER BY q.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limitNum, offset]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        quizzes,
+        pagination: {
+          current_page: pageNum,
+          per_page: limitNum,
+          total: countResult.total,
+          total_pages: Math.ceil(countResult.total / limitNum),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching quizzes:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar kuis',
+      error: error.message,
+    });
+  }
+}
+
+// Admin CRUD for Classes
+export async function createClass(req, res) {
+  try {
+    const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
+
+    if (!nama_kelas || !id_pengajar) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kelas dan pengajar wajib diisi'
+      });
+    }
+
+    const result = await query(
+      'INSERT INTO classes (nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar) VALUES (?, ?, ?, ?, ?)',
+      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Kelas berhasil dibuat',
+      data: { id_kelas: result.insertId, ...req.body }
+    });
+  } catch (error) {
+    console.error('Create class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kelas',
+      error: error.message
+    });
+  }
+}
+
+export async function updateClass(req, res) {
+  try {
+    const { id } = req.params;
+    const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
+
+    await query(
+      'UPDATE classes SET nama_kelas = ?, deskripsi = ?, kode_kelas = ?, id_kategori = ?, id_pengajar = ? WHERE id_kelas = ?',
+      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar, id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Kelas berhasil diupdate'
+    });
+  } catch (error) {
+    console.error('Update class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kelas',
+      error: error.message
+    });
+  }
+}
+
+export async function deleteClass(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('DELETE FROM classes WHERE id_kelas = ?', [id]);
+
+    res.json({
+      success: true,
+      message: 'Kelas berhasil dihapus'
+    });
+  } catch (error) {
+    console.error('Delete class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus kelas',
+      error: error.message
+    });
+  }
+}
+
+// Admin CRUD for Quizzes
+export async function createQuiz(req, res) {
+  try {
+    const {
+      id_kelas,
+      judul,
+      deskripsi,
+      durasi_menit,
+      waktu_mulai,
+      waktu_selesai,
+      status = 'draft'
+    } = req.body;
+
+    if (!id_kelas || !judul) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID kelas dan judul wajib diisi'
+      });
+    }
+
+    const result = await query(
+      `INSERT INTO quizzes (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Kuis berhasil dibuat',
+      data: { id_kuis: result.insertId, ...req.body }
+    });
+  } catch (error) {
+    console.error('Create quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function updateQuiz(req, res) {
+  try {
+    const { id } = req.params;
+    const {
+      id_kelas,
+      judul,
+      deskripsi,
+      durasi_menit,
+      waktu_mulai,
+      waktu_selesai,
+      status
+    } = req.body;
+
+    await query(
+      `UPDATE quizzes 
+       SET id_kelas = ?, judul = ?, deskripsi = ?, durasi_menit = ?, 
+           waktu_mulai = ?, waktu_selesai = ?, status = ?
+       WHERE id_kuis = ?`,
+      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil diupdate'
+    });
+  } catch (error) {
+    console.error('Update quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function deleteQuiz(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('DELETE FROM quizzes WHERE id_kuis = ?', [id]);
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil dihapus'
+    });
+  } catch (error) {
+    console.error('Delete quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function publishQuiz(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', ['published', id]);
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil dipublikasikan'
+    });
+  } catch (error) {
+    console.error('Publish quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mempublikasikan kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function closeQuiz(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', ['closed', id]);
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil ditutup'
+    });
+  } catch (error) {
+    console.error('Close quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menutup kuis',
+      error: error.message
+    });
+  }
+}
+
+// Get all classes (admin only)
+export async function getAllClasses(req, res) {
+  try {
+    const { search, page = 1, limit = 20 } = req.query;
+
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, parseInt(limit) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    let whereConditions = ['1=1'];
+    let params = [];
+
+    if (search) {
+      whereConditions.push('(c.nama_kelas LIKE ? OR u.nama LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get count
+    const countResult = await queryOne(
+      `SELECT COUNT(*) as total 
+       FROM classes c
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}`,
+      params
+    );
+
+    // Get classes
+    const classes = await query(
+      `SELECT 
+        c.id_kelas as id,
+        c.nama_kelas as name,
+        c.kode_kelas as code,
+        c.deskripsi as description,
+        c.created_at as createdAt,
+        u.id_user as teacherId,
+        u.nama as teacherName,
+        u.email as teacherEmail,
+        (SELECT COUNT(*) FROM class_members WHERE id_kelas = c.id_kelas) as memberCount,
+        (SELECT COUNT(*) FROM quizzes WHERE id_kelas = c.id_kelas) as quizCount
+       FROM classes c
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}
+       ORDER BY c.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limitNum, offset]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        classes,
+        pagination: {
+          current_page: pageNum,
+          per_page: limitNum,
+          total: countResult.total,
+          total_pages: Math.ceil(countResult.total / limitNum),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching classes:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar kelas',
+      error: error.message,
+    });
+  }
+}
+
+// Get class members (admin only)
+export async function getClassMembers(req, res) {
+  try {
+    const { classId } = req.params;
+
+    const members = await query(
+      `SELECT 
+        cm.id_anggota as id,
+        u.id_user as userId,
+        u.nama as name,
+        u.email,
+        cm.tanggal_gabung as joinedAt
+       FROM class_members cm
+       JOIN users u ON cm.id_user = u.id_user
+       WHERE cm.id_kelas = ?
+       ORDER BY cm.tanggal_gabung DESC`,
+      [classId]
+    );
+
+    res.json({
+      success: true,
+      data: members,
+    });
+  } catch (error) {
+    console.error('Error fetching class members:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil anggota kelas',
       error: error.message,
     });
   }

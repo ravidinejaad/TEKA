@@ -1,186 +1,384 @@
-import React, { useState, useEffect } from 'react';
-import { GraduationCap, Plus, Trash2, Edit2, Search } from 'lucide-react';
-import { teacherAPI } from '../../utils/api';
+import React, { useState } from 'react';
+import { GraduationCap, Plus, Trash2, Edit2, Search, Users, X } from 'lucide-react';
+import { useApi } from '../../hooks/useApi';
+import { teacherAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
+import Modal from '../../components/ui/Modal';
+import Badge from '../../components/ui/Badge';
+import { toast } from '../../components/ui/Toast';
 
 export default function TeacherClassesPage() {
-  const [classes, setClasses] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [error, setError] = useState(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showMembersModal, setShowMembersModal] = useState(false);
+  const [selectedClass, setSelectedClass] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [newClass, setNewClass] = useState({ nama_kelas: '', deskripsi: '' });
 
-  useEffect(() => {
-    fetchClasses();
-  }, []);
+  const [formData, setFormData] = useState({
+    nama_kelas: '',
+    deskripsi: '',
+  });
 
-  const fetchClasses = async () => {
-    try {
-      setLoading(true);
-      const response = await teacherAPI.getClasses({ search: searchTerm });
-      setClasses(response.data || []);
-      setError(null);
-    } catch (err) {
-      setError(err.message || 'Gagal mengambil kelas');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  // FIX: Use teacherAPI instead of classAPI for getting teacher's classes
+  const { data: classesData, loading, error, refetch } = useApi(
+    () => teacherAPI.getClasses({ search: searchTerm }),
+    [searchTerm]
+  );
+
+  const { data: membersData, loading: loadingMembers, refetch: refetchMembers } = useApi(
+    () => selectedClass ? classAPI.getMembers(selectedClass.id_kelas) : Promise.resolve({ data: [] }),
+    [selectedClass]
+  );
+
+  // Parse data with multiple fallbacks to prevent undefined errors
+  const classes = Array.isArray(classesData) 
+    ? classesData 
+    : Array.isArray(classesData?.data) 
+      ? classesData.data 
+      : [];
+      
+  const members = Array.isArray(membersData)
+    ? membersData
+    : Array.isArray(membersData?.data)
+      ? membersData.data
+      : [];
+
+  const filteredClasses = Array.isArray(classes) 
+    ? classes.filter(cls => {
+        const className = cls.nama_kelas || cls.name || '';
+        return className.toLowerCase().includes(searchTerm.toLowerCase());
+      })
+    : [];
+
+  const handleOpenCreateModal = () => {
+    setFormData({ nama_kelas: '', deskripsi: '' });
+    setShowCreateModal(true);
   };
 
-  const handleAddClass = async (e) => {
-    e.preventDefault();
-    if (!newClass.nama_kelas.trim()) return;
+  const handleOpenEditModal = (cls) => {
+    setSelectedClass(cls);
+    setFormData({
+      nama_kelas: cls.nama_kelas || cls.name || '',
+      deskripsi: cls.deskripsi || cls.description || '',
+    });
+    setShowEditModal(true);
+  };
 
+  const handleOpenMembersModal = (cls) => {
+    setSelectedClass(cls);
+    setShowMembersModal(true);
+  };
+
+  const handleCreateClass = async (e) => {
+    e.preventDefault();
+    if (!formData.nama_kelas.trim()) {
+      toast.error('Nama kelas wajib diisi');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      setSubmitting(true);
-      const response = await teacherAPI.createClass(newClass);
-      setClasses([...classes, response.data]);
-      setNewClass({ nama_kelas: '', deskripsi: '' });
-      setShowForm(false);
-      setError(null);
-    } catch (err) {
-      setError('Gagal menambahkan kelas');
-      console.error(err);
+      // Use teacherAPI for creating class
+      await teacherAPI.createClass(formData);
+      toast.success('Kelas berhasil dibuat!');
+      setShowCreateModal(false);
+      setFormData({ nama_kelas: '', deskripsi: '' });
+      refetch();
+    } catch (error) {
+      console.error('Create class error:', error);
+      toast.error(error.message || 'Gagal membuat kelas');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (classId) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus kelas ini?')) {
-      try {
-        await teacherAPI.deleteClass(classId);
-        setClasses(classes.filter(c => c.id_kelas !== classId));
-      } catch (err) {
-        setError('Gagal menghapus kelas');
-      }
+  const handleUpdateClass = async (e) => {
+    e.preventDefault();
+    if (!formData.nama_kelas.trim()) {
+      toast.error('Nama kelas wajib diisi');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Use classAPI for updating (generic endpoint)
+      await classAPI.update(selectedClass.id_kelas, formData);
+      toast.success('Kelas berhasil diupdate');
+      setShowEditModal(false);
+      setSelectedClass(null);
+      refetch();
+    } catch (error) {
+      console.error('Update class error:', error);
+      toast.error(error.message || 'Gagal mengupdate kelas');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const filteredClasses = classes.filter(cls =>
-    (cls.nama_kelas || cls.name || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleDeleteClass = async (cls) => {
+    if (!window.confirm(`Yakin ingin menghapus kelas "${cls.nama_kelas || cls.name}"? Semua kuis di kelas ini akan terhapus.`)) {
+      return;
+    }
 
-  if (loading) return <div className="p-8 text-center">Loading...</div>;
+    try {
+      // Use teacherAPI for deleting
+      await teacherAPI.deleteClass(cls.id_kelas);
+      toast.success('Kelas berhasil dihapus');
+      refetch();
+    } catch (error) {
+      console.error('Delete class error:', error);
+      toast.error(error.message || 'Gagal menghapus kelas');
+    }
+  };
+
+  const handleRemoveMember = async (memberId) => {
+    if (!window.confirm('Yakin ingin mengeluarkan anggota ini dari kelas?')) {
+      return;
+    }
+
+    try {
+      await classAPI.removeMember(selectedClass.id_kelas, memberId);
+      toast.success('Anggota berhasil dikeluarkan');
+      refetchMembers();
+    } catch (error) {
+      console.error('Remove member error:', error);
+      toast.error(error.message || 'Gagal mengeluarkan anggota');
+    }
+  };
+
+  if (loading) {
+    return <div className="p-8 text-center">Memuat kelas...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 text-center">
+        <div className="text-red-600 mb-4">Error: {error.message || 'Gagal memuat data kelas'}</div>
+        <Button onClick={refetch}>Coba Lagi</Button>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2 text-slate-900">
-            <GraduationCap className="w-8 h-8" />
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <GraduationCap className="w-7 h-7 text-purple-600" />
             Kelas Saya
           </h1>
-          <p className="text-slate-600 mt-2">Kelola semua kelas yang Anda ajar</p>
+          <p className="text-sm text-slate-500 mt-1">Kelola kelas dan anggota kelas Anda</p>
         </div>
-        <Button
-          variant="primary"
-          size="md"
-          icon={Plus}
-          onClick={() => setShowForm(!showForm)}
-        >
-          Buat Kelas
+        <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
+          Buat Kelas Baru
         </Button>
       </div>
 
-      {error && (
-        <div className="p-4 bg-red-100 text-red-700 rounded-lg border border-red-300">
-          {error}
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Cari kelas..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+        />
+      </div>
+
+      {/* Classes Grid */}
+      {filteredClasses.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredClasses.map((cls) => (
+            <div key={cls.id_kelas} className="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+              <div className="bg-gradient-to-br from-purple-600 to-blue-600 p-6 text-white">
+                <div className="flex items-start justify-between mb-3">
+                  <Badge variant="white" size="sm">{cls.kode_kelas}</Badge>
+                  <div className="flex items-center gap-1 text-sm">
+                    <Users className="w-4 h-4" />
+                    <span>{cls.memberCount || 0}</span>
+                  </div>
+                </div>
+                <h3 className="text-xl font-bold mb-2">{cls.nama_kelas || cls.name || 'Unnamed Class'}</h3>
+                <p className="text-sm text-purple-100 line-clamp-2">
+                  {cls.deskripsi || cls.description || 'Tidak ada deskripsi'}
+                </p>
+              </div>
+
+              <div className="p-4 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Users}
+                  onClick={() => handleOpenMembersModal(cls)}
+                  className="flex-1"
+                >
+                  Anggota
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Edit2}
+                  onClick={() => handleOpenEditModal(cls)}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Trash2}
+                  onClick={() => handleDeleteClass(cls)}
+                  className="text-red-600 hover:bg-red-50"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
+          <GraduationCap className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-slate-900 mb-2">Belum Ada Kelas</h3>
+          <p className="text-sm text-slate-500 mb-6">Buat kelas pertama Anda untuk memulai</p>
+          <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
+            Buat Kelas
+          </Button>
         </div>
       )}
 
-      {showForm && (
-        <form onSubmit={handleAddClass} className="p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-4">
+      {/* Create Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Buat Kelas Baru"
+      >
+        <form onSubmit={handleCreateClass} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-900 mb-2">Nama Kelas</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Nama Kelas *</label>
             <input
               type="text"
-              placeholder="Contoh: Biologi 10A"
-              value={newClass.nama_kelas}
-              onChange={(e) => setNewClass({ ...newClass, nama_kelas: e.target.value })}
-              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              value={formData.nama_kelas}
+              onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
+              placeholder="Contoh: Matematika 10A"
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-900 mb-2">Deskripsi (Opsional)</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi</label>
             <textarea
-              placeholder="Deskripsi kelas..."
-              value={newClass.deskripsi}
-              onChange={(e) => setNewClass({ ...newClass, deskripsi: e.target.value })}
-              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
-              rows="3"
+              value={formData.deskripsi}
+              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+              placeholder="Deskripsi kelas (opsional)"
+              rows={3}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
             />
           </div>
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={submitting}
-            >
-              {submitting ? 'Menyimpan...' : 'Buat Kelas'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => setShowForm(false)}
-            >
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShowCreateModal(false)} className="flex-1">
               Batal
+            </Button>
+            <Button variant="primary" type="submit" disabled={submitting} className="flex-1">
+              {submitting ? 'Menyimpan...' : 'Buat Kelas'}
             </Button>
           </div>
         </form>
-      )}
+      </Modal>
 
-      <div className="mb-6 flex gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-3 w-5 h-5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari kelas..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-          />
-        </div>
-      </div>
+      {/* Edit Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Edit Kelas"
+      >
+        <form onSubmit={handleUpdateClass} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Nama Kelas *</label>
+            <input
+              type="text"
+              value={formData.nama_kelas}
+              onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi</label>
+            <textarea
+              value={formData.deskripsi}
+              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+              rows={3}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShowEditModal(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button variant="primary" type="submit" disabled={submitting} className="flex-1">
+              {submitting ? 'Menyimpan...' : 'Update'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredClasses.length > 0 ? (
-          filteredClasses.map((cls) => (
-            <div key={cls.id_kelas} className="bg-white p-6 rounded-lg shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
-              <h3 className="font-semibold text-lg mb-2 text-slate-900">{cls.nama_kelas}</h3>
-              <p className="text-slate-600 text-sm mb-4 line-clamp-2">{cls.deskripsi}</p>
-              <div className="text-xs text-slate-500 mb-4">
-                Kode: <span className="font-mono font-bold text-purple-600">{cls.kode_kelas}</span>
+      {/* Members Modal */}
+      <Modal
+        isOpen={showMembersModal}
+        onClose={() => {
+          setShowMembersModal(false);
+          setSelectedClass(null);
+        }}
+        title={`Anggota Kelas: ${selectedClass?.nama_kelas || ''}`}
+        size="lg"
+      >
+        <div className="space-y-4">
+          {selectedClass && (
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+              <div className="text-sm text-purple-900">
+                <span className="font-semibold">Kode Kelas:</span> {selectedClass.kode_kelas}
               </div>
-              <div className="flex gap-2">
-                <button className="flex-1 flex items-center justify-center gap-2 p-2.5 hover:bg-slate-100 rounded-lg transition text-slate-700 font-medium border border-slate-200">
-                  <Edit2 className="w-4 h-4" />
-                  Edit
-                </button>
-                <button
-                  onClick={() => handleDelete(cls.id_kelas)}
-                  className="flex-1 flex items-center justify-center gap-2 p-2.5 hover:bg-red-100 rounded-lg transition text-red-600 font-medium border border-slate-200"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Hapus
-                </button>
+              <div className="text-xs text-purple-700 mt-1">
+                Bagikan kode ini kepada siswa untuk bergabung ke kelas
               </div>
             </div>
-          ))
-        ) : (
-          <div className="col-span-full p-12 text-center bg-slate-50 rounded-lg border border-dashed border-slate-300">
-            <GraduationCap className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-600 font-medium">Tidak ada kelas ditemukan</p>
-            <p className="text-slate-500 text-sm mt-1">Mulai dengan membuat kelas baru</p>
-          </div>
-        )}
-      </div>
+          )}
+
+          {loadingMembers ? (
+            <div className="text-center py-8 text-slate-500">Memuat anggota...</div>
+          ) : members.length > 0 ? (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {members.map((member) => (
+                <div
+                  key={member.id || member.userId}
+                  className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900">{member.name || member.nama}</div>
+                    <div className="text-sm text-slate-500">{member.email}</div>
+                    <div className="text-xs text-slate-400 mt-1">
+                      Bergabung: {new Date(member.joinedAt || member.tanggal_gabung).toLocaleDateString('id-ID')}
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={X}
+                    onClick={() => handleRemoveMember(member.id || member.id_anggota)}
+                    className="text-red-600 hover:bg-red-50"
+                  >
+                    Keluarkan
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-slate-500">
+              <Users className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+              <p>Belum ada anggota di kelas ini</p>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

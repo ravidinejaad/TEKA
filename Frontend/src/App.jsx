@@ -18,6 +18,8 @@ import LoginPage from './pages/public/LoginPage';
 import RegisterPage from './pages/public/RegisterPage';
 import QuizPlayPage from './pages/public/QuizPlayPage';
 import QuizResultPage from './pages/public/QuizResultPage';
+import QuizzesPage from './pages/public/QuizzesPage';
+import QuizDetailPage from './pages/public/QuizDetailPage';
 
 // Student Dashboard Pages
 import DashboardPage from './pages/dashboard/DashboardPage';
@@ -29,12 +31,17 @@ import ProfilePage from './pages/dashboard/ProfilePage';
 // Admin Pages (placeholder - will be created)
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
-import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
+import AdminQuizzesPage from './pages/admin/AdminQuizzesPage';
+import AdminClassesPage from './pages/admin/AdminClassesPage';
 
 // Teacher Pages (placeholder - will be created)
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
 import TeacherClassesPage from './pages/teacher/TeacherClassesPage';
 import TeacherQuizzesPage from './pages/teacher/TeacherQuizzesPage';
+import TeacherQuestionsPage from './pages/teacher/TeacherQuestionsPage';
+
+// Shared Pages
+import NotificationsPage from './pages/NotificationsPage';
 
 // Debug Page
 import DebugPage from './pages/DebugPage';
@@ -72,6 +79,16 @@ export default function App() {
             {/* Debug Route - Accessible when logged in */}
             <Route path="/debug" element={<DebugPage />} />
 
+            {/* Notifications - Accessible for all authenticated users */}
+            <Route 
+              path="/notifications" 
+              element={
+                <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+                  <NotificationsPage />
+                </ProtectedRoute>
+              } 
+            />
+
             {/* Quiz Play & Result (accessible after starting quiz) */}
             <Route 
               path="/quiz/play/:attemptId" 
@@ -106,6 +123,19 @@ export default function App() {
               <Route path="profile" element={<ProfilePage />} />
             </Route>
 
+            {/* Student Browse Quizzes - Use DashboardLayout */}
+            <Route 
+              path="/quizzes" 
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<QuizzesPage />} />
+              <Route path=":id" element={<QuizDetailPage />} />
+            </Route>
+
             {/* Admin Dashboard Routes */}
             <Route 
               path="/admin" 
@@ -118,7 +148,8 @@ export default function App() {
               <Route index element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsersPage />} />
-              <Route path="categories" element={<AdminCategoriesPage />} />
+              <Route path="quizzes" element={<AdminQuizzesPage />} />
+              <Route path="classes" element={<AdminClassesPage />} />
             </Route>
 
             {/* Teacher Dashboard Routes */}
@@ -134,6 +165,7 @@ export default function App() {
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="classes" element={<TeacherClassesPage />} />
               <Route path="quizzes" element={<TeacherQuizzesPage />} />
+              <Route path="questions" element={<TeacherQuestionsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
 

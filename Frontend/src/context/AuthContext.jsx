@@ -18,8 +18,17 @@ export function AuthProvider({ children }) {
         try {
           const res = await userAPI.getProfile();
           if (res?.data) {
-            setUser(res.data);
-            storage.set(STORAGE_KEYS.USER, res.data);
+            // Normalize user data structure
+            const userData = {
+              id: res.data.id_user || res.data.id,
+              id_user: res.data.id_user || res.data.id,
+              nama: res.data.nama || res.data.name,
+              name: res.data.nama || res.data.name,
+              email: res.data.email,
+              role: res.data.role,
+            };
+            setUser(userData);
+            storage.set(STORAGE_KEYS.USER, userData);
           }
         } catch (err) {
           // If profile check fails, remove session
@@ -40,7 +49,18 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const res = await authAPI.login(email, password);
     if (res?.data) {
-      const { token, refreshToken, ...userData } = res.data;
+      const { token, refreshToken, id_user, nama, email: userEmail, role } = res.data;
+      
+      // Normalize user data structure
+      const userData = {
+        id: id_user,
+        id_user: id_user,
+        nama: nama,
+        name: nama, // Alias for consistency
+        email: userEmail,
+        role: role,
+      };
+      
       storage.set(STORAGE_KEYS.TOKEN, token);
       if (refreshToken) storage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
       storage.set(STORAGE_KEYS.USER, userData);
@@ -54,7 +74,18 @@ export function AuthProvider({ children }) {
   const register = async (nama, email, password) => {
     const res = await authAPI.register(nama, email, password);
     if (res?.data) {
-      const { token, refreshToken, ...userData } = res.data;
+      const { token, refreshToken, id_user, nama: userName, email: userEmail, role } = res.data;
+      
+      // Normalize user data structure
+      const userData = {
+        id: id_user,
+        id_user: id_user,
+        nama: userName,
+        name: userName, // Alias for consistency
+        email: userEmail,
+        role: role,
+      };
+      
       storage.set(STORAGE_KEYS.TOKEN, token);
       if (refreshToken) storage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
       storage.set(STORAGE_KEYS.USER, userData);

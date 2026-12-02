@@ -1,268 +1,271 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Navbar from '../../components/layout/Navbar';
-import Footer from '../../components/layout/Footer';
+import { useAuth } from '../../context/AuthContext';
+import { quizAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
-import Card from '../../components/ui/Card';
 import Loader from '../../components/ui/Loader';
+import Modal from '../../components/ui/Modal';
 import { toast } from '../../components/ui/Toast';
-import { useAuth } from '../../context/AuthContext';
-import { useQuiz } from '../../context/QuizContext';
-import { useApi } from '../../hooks/useApi';
-import { quizAPI } from '../../utils/api';
-import { formatDate } from '../../utils/helpers';
-import {
-  Clock,
-  HelpCircle,
-  GraduationCap,
-  Play,
-  CheckCircle,
-  AlertCircle,
-  RefreshCw,
-  History,
-  ShieldCheck,
-  ArrowLeft,
+import { 
+  Clock, Calendar, FileQuestion, AlertCircle, 
+  Play, ChevronLeft, Lock, CheckCircle 
 } from 'lucide-react';
 
 export default function QuizDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
-  const { startQuiz } = useQuiz();
+  const { user } = useAuth();
+  
+  const [quiz, setQuiz] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [showAccessCodeModal, setShowAccessCodeModal] = useState(false);
+  const [accessCode, setAccessCode] = useState('');
 
-  // Fetch quiz detail
-  const { data: quizData, loading, error } = useApi(() => quizAPI.getById(id), [id]);
+  useEffect(() => {
+    fetchQuizDetail();
+  }, [id]);
 
-  // Fetch student attempts on this quiz
-  const { data: historyData } = useApi(
-    () => (isAuthenticated ? quizAPI.getQuizHistory(id) : Promise.resolve(null)),
-    [id, isAuthenticated]
-  );
-
-  const quiz = quizData?.quiz || quizData;
-  const history = historyData?.attempts || historyData || [];
+  const fetchQuizDetail = async () => {
+    try {
+      setLoading(true);
+      const response = await quizAPI.getById(id);
+      setQuiz(response?.data || response);
+    } catch (error) {
+      toast.error('Gagal memuat detail kuis');
+      navigate('/quizzes');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleStartQuiz = async () => {
-    if (!isAuthenticated) {
-      toast.error('Silakan login terlebih dahulu untuk memulai kuis');
-      navigate('/login', { state: { from: { pathname: `/quizzes/${id}` } } });
-      return;
-    }
-
-    setStarting(true);
     try {
-      const attempt = await startQuiz(id);
-      toast.success('Kuis dimulai! Semoga berhasil.');
-      navigate(`/quiz/play/${attempt.id_percobaan}`);
-    } catch (err) {
-      toast.error(err.message || 'Gagal memulai kuis. Pastikan Anda telah tergabung di kelas ini.');
-    } finally {
+      setStarting(true);
+      
+      const payload = { id_kuis: parseInt(id) };
+      if (quiz.memerlukan_kode) {
+        if (!accessCode) {
+          setShowAccessCodeModal(true);
+          setStarting(false);
+          return;
+        }
+        payload.kode_akses = accessCode;
+      }
+
+      const response = await quizAPI.startAttempt(payload);
+      const attemptId = response?.data?.id_percobaan || response?.id_percobaan;
+      
+      if (attemptId) {
+        toast.success('Kuis dimulai! Semangat!');
+        navigate(`/quiz/play/${attemptId}`);
+      }
+    } catch (error) {
+      toast.error(error.message || 'Gagal memulai kuis');
       setStarting(false);
     }
   };
 
+  const handleAccessCodeSubmit = () => {
+    setShowAccessCodeModal(false);
+    handleStartQuiz();
+  };
+
   if (loading) {
+    return <div className="flex items-center justify-center py-12"><Loader text="Memuat detail kuis..." /></div>;
+  }
+
+  if (!quiz) {
     return (
-      <div className="min-h-screen flex flex-col bg-slate-50">
-        <Navbar />
-        <Loader fullScreen text="Memuat informasi kuis..." />
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
+        <AlertCircle className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+        <h2 className="text-2xl font-bold text-slate-900 mb-2">Kuis Tidak Ditemukan</h2>
+        <p className="text-slate-600 mb-6">Kuis yang Anda cari tidak tersedia.</p>
+        <Button onClick={() => navigate('/quizzes')}>Kembali ke Katalog</Button>
       </div>
     );
   }
 
-  if (error || !quiz) {
-    return (
-      <div className="min-h-screen flex flex-col bg-slate-50">
-        <Navbar />
-        <div className="max-w-xl mx-auto py-20 px-4 text-center">
-          <AlertCircle className="w-16 h-16 text-rose-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Kuis Tidak Ditemukan</h2>
-          <p className="text-slate-500 text-sm mb-6">
-            Kuis ini mungkin belum dipublikasikan atau Anda tidak memiliki akses ke kelas terkait.
-          </p>
-          <Button variant="outline" onClick={() => navigate('/quizzes')} icon={ArrowLeft}>
-            Kembali ke Katalog
-          </Button>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
-
-  const isClosed = quiz.status === 'closed';
+  const isAvailable = quiz.status === 'published';
+  const now = new Date();
+  const startTime = new Date(quiz.waktu_mulai);
+  const endTime = new Date(quiz.waktu_selesai);
+  const hasStarted = now >= startTime;
+  const hasEnded = now > endTime;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <Navbar />
+    <div className="space-y-6">
+      {/* Back Button */}
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={ChevronLeft}
+        onClick={() => navigate('/quizzes')}
+        className="mb-6"
+      >
+        Kembali ke Katalog
+      </Button>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 w-full">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-white text-purple-700 hover:bg-purple-50 border border-slate-200 hover:border-purple-300 shadow-sm mb-6 transition-all"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Kembali</span>
-        </button>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Info */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
-              <div className="flex flex-wrap items-center gap-2 mb-4">
-                <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-3 py-1 rounded-full border border-purple-100 flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4" />
-                  {quiz.nama_kelas || 'Kelas Terdaftar'}
-                </span>
-                <Badge
-                  variant={quiz.status === 'published' ? 'success' : 'error'}
-                  size="sm"
-                  dot
-                >
-                  {quiz.status === 'published' ? 'Kuis Aktif' : 'Kuis Ditutup'}
-                </Badge>
+      {/* Quiz Header */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-br from-purple-600 to-blue-600 p-8 text-white">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex-1">
+                <h1 className="text-3xl font-bold mb-2">{quiz.judul}</h1>
+                <p className="text-purple-100 text-sm">{quiz.nama_kelas || 'Kelas'}</p>
               </div>
-
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-4 leading-tight">
-                {quiz.judul}
-              </h1>
-
-              <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
-                {quiz.deskripsi || 'Tidak ada deskripsi rinci untuk kuis ini.'}
-              </p>
-
-              {/* Key Highlights */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 border-t border-slate-100">
-                <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100/60">
-                  <div className="flex items-center gap-2 text-purple-600 mb-1">
-                    <Clock className="w-4 h-4" />
-                    <span className="text-xs font-bold uppercase tracking-wider">Durasi</span>
-                  </div>
-                  <p className="text-lg font-extrabold text-slate-900">{quiz.durasi_menit} Menit</p>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100/60">
-                  <div className="flex items-center gap-2 text-purple-600 mb-1">
-                    <HelpCircle className="w-4 h-4" />
-                    <span className="text-xs font-bold uppercase tracking-wider">Jumlah Soal</span>
-                  </div>
-                  <p className="text-lg font-extrabold text-slate-900">
-                    {quiz.total_soal || quiz.jumlah_soal || '10'} Soal
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-100/60 col-span-2 sm:col-span-1">
-                  <div className="flex items-center gap-2 text-purple-600 mb-1">
-                    <RefreshCw className="w-4 h-4" />
-                    <span className="text-xs font-bold uppercase tracking-wider">Coba Ulang</span>
-                  </div>
-                  <p className="text-lg font-extrabold text-slate-900">
-                    {quiz.bisa_coba_ulang ? 'Diizinkan' : '1 Kali Saja'}
-                  </p>
-                </div>
-              </div>
+              <Badge variant={isAvailable ? 'success' : 'secondary'}>
+                {quiz.status === 'published' ? 'Tersedia' : quiz.status === 'draft' ? 'Draft' : 'Ditutup'}
+              </Badge>
             </div>
 
-            {/* Rules / Important Notes */}
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-sm">
-              <h3 className="font-bold text-slate-900 text-base mb-4 flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-purple-600" />
-                <span>Petunjuk & Peraturan Ujian</span>
-              </h3>
-              <ul className="space-y-3 text-sm text-slate-600">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                  <span>
-                    Pastikan koneksi internet stabil sebelum menekan tombol <strong>Mulai Kuis</strong>.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                  <span>
-                    Waktu ujian akan otomatis berjalan mundur dan tidak dapat dijeda.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                  <span>
-                    Setiap jawaban tersimpan otomatis ke server saat Anda memilih opsi.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                  <span>
-                    Jawaban akan otomatis terkirim saat waktu habis walaupun Anda belum menekan tombol submit.
-                  </span>
-                </li>
-              </ul>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
+                <div className="flex items-center gap-2 text-sm text-purple-100 mb-1">
+                  <Clock className="w-4 h-4" />
+                  <span>Durasi</span>
+                </div>
+                <div className="text-2xl font-bold">{quiz.durasi_menit} min</div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
+                <div className="flex items-center gap-2 text-sm text-purple-100 mb-1">
+                  <FileQuestion className="w-4 h-4" />
+                  <span>Soal</span>
+                </div>
+                <div className="text-2xl font-bold">{quiz.questions?.length || 0}</div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
+                <div className="flex items-center gap-2 text-sm text-purple-100 mb-1">
+                  <Calendar className="w-4 h-4" />
+                  <span>Mulai</span>
+                </div>
+                <div className="text-sm font-semibold">
+                  {new Date(quiz.waktu_mulai).toLocaleDateString('id-ID')}
+                </div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
+                <div className="flex items-center gap-2 text-sm text-purple-100 mb-1">
+                  <Calendar className="w-4 h-4" />
+                  <span>Berakhir</span>
+                </div>
+                <div className="text-sm font-semibold">
+                  {new Date(quiz.waktu_selesai).toLocaleDateString('id-ID')}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Sidebar CTA & Past Attempts */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-              <h3 className="font-bold text-slate-900 text-lg">Siap Memulai?</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Tekan tombol di bawah untuk membuka lembar soal kuis interaktif ini.
-              </p>
+          <div className="p-6">
+            {quiz.deskripsi && (
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-slate-700 mb-2">Deskripsi</h3>
+                <p className="text-slate-600">{quiz.deskripsi}</p>
+              </div>
+            )}
 
-              <Button
-                variant="primary"
-                size="lg"
-                className="w-full font-bold shadow-lg shadow-purple-200"
-                onClick={handleStartQuiz}
-                isLoading={starting}
-                disabled={isClosed}
-                icon={Play}
-              >
-                {isClosed ? 'Kuis Sudah Ditutup' : 'Mulai Kerjakan Sekarang'}
-              </Button>
+            {/* Quiz Info */}
+            <div className="space-y-3 mb-6">
+              {quiz.memerlukan_kode && (
+                <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <Lock className="w-5 h-5 text-amber-600 mt-0.5" />
+                  <div>
+                    <div className="font-semibold text-amber-900 text-sm">Memerlukan Kode Akses</div>
+                    <div className="text-sm text-amber-700">Anda perlu memasukkan kode akses untuk memulai kuis ini</div>
+                  </div>
+                </div>
+              )}
 
-              {!isAuthenticated && (
-                <p className="text-[11px] text-amber-600 text-center font-medium bg-amber-50 p-2 rounded-xl border border-amber-200">
-                  * Anda akan diminta login/daftar terlebih dahulu.
-                </p>
+              {quiz.bisa_coba_ulang && (
+                <div className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+                  <div>
+                    <div className="font-semibold text-blue-900 text-sm">Dapat Diulang</div>
+                    <div className="text-sm text-blue-700">Anda dapat mengerjakan kuis ini lebih dari satu kali</div>
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* History of attempts if logged in */}
-            {isAuthenticated && history && history.length > 0 && (
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm">
-                <h4 className="font-bold text-slate-900 text-sm mb-3 flex items-center gap-2">
-                  <History className="w-4 h-4 text-purple-600" />
-                  <span>Riwayat Pengerjaan Anda</span>
-                </h4>
-                <div className="space-y-2.5">
-                  {history.map((att) => (
-                    <div
-                      key={att.id_percobaan}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-800">Skor: {att.skor ?? '-'}</p>
-                        <p className="text-slate-400 text-[10px]">
-                          {formatDate(att.waktu_mulai, 'dd/MM/yyyy HH:mm')}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`/quiz/result/${att.id_percobaan}`)}
-                      >
-                        Lihat Hasil
-                      </Button>
-                    </div>
-                  ))}
+            {/* Action Button */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              {!isAvailable ? (
+                <div className="flex-1 p-4 bg-slate-100 border border-slate-200 rounded-lg text-center">
+                  <p className="text-sm text-slate-600">
+                    Kuis ini {quiz.status === 'draft' ? 'belum dipublikasikan' : 'sudah ditutup'}
+                  </p>
                 </div>
-              </div>
-            )}
+              ) : !hasStarted ? (
+                <div className="flex-1 p-4 bg-amber-50 border border-amber-200 rounded-lg text-center">
+                  <p className="text-sm text-amber-700">
+                    Kuis akan dimulai pada {new Date(quiz.waktu_mulai).toLocaleString('id-ID')}
+                  </p>
+                </div>
+              ) : hasEnded ? (
+                <div className="flex-1 p-4 bg-slate-100 border border-slate-200 rounded-lg text-center">
+                  <p className="text-sm text-slate-600">
+                    Kuis sudah berakhir pada {new Date(quiz.waktu_selesai).toLocaleString('id-ID')}
+                  </p>
+                </div>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  icon={Play}
+                  onClick={handleStartQuiz}
+                  disabled={starting}
+                  className="flex-1"
+                >
+                  {starting ? 'Memulai...' : 'Mulai Kuis'}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-      </main>
 
-      <Footer />
-    </div>
-  );
-}
-
+        {/* Access Code Modal */}
+        <Modal
+          isOpen={showAccessCodeModal}
+          onClose={() => setShowAccessCodeModal(false)}
+          title="Masukkan Kode Akses"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Kuis ini memerlukan kode akses. Silakan masukkan kode yang diberikan oleh guru Anda.
+            </p>
+            <input
+              type="text"
+              placeholder="Kode Akses"
+              value={accessCode}
+              onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent uppercase text-center text-lg font-semibold tracking-wider"
+              maxLength={10}
+            />
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowAccessCodeModal(false);
+                  setAccessCode('');
+                }}
+                className="flex-1"
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleAccessCodeSubmit}
+                disabled={!accessCode}
+                className="flex-1"
+              >
+                Lanjutkan
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      </div>
+    );
+  }
