@@ -1,261 +1,384 @@
 import React, { useState } from 'react';
-import {
-  Users,
-  Plus,
-  Search,
-  BookOpen,
-  UserPlus,
-  Settings,
-  Copy,
-  Check,
-  MoreVertical,
-  Trash2,
-  Edit2,
-} from 'lucide-react';
+import { GraduationCap, Plus, Trash2, Edit2, Search, Users, X } from 'lucide-react';
+import { useApi } from '../../hooks/useApi';
+import { teacherAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
+import Modal from '../../components/ui/Modal';
+import Badge from '../../components/ui/Badge';
+import { toast } from '../../components/ui/Toast';
 
 export default function TeacherClassesPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [copiedCode, setCopiedCode] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showMembersModal, setShowMembersModal] = useState(false);
+  const [selectedClass, setSelectedClass] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Mock data - akan diganti dengan API call
-  const classes = [
-    {
-      id_kelas: 1,
-      nama_kelas: 'Kelas 10A - Matematika',
-      deskripsi: 'Matematika Dasar untuk Kelas 10',
-      kode_kelas: 'MTK10A',
-      student_count: 32,
-      quiz_count: 8,
-      created_at: '2024-01-15',
-    },
-    {
-      id_kelas: 2,
-      nama_kelas: 'Kelas 11B - Bahasa Inggris',
-      deskripsi: 'English Grammar & Vocabulary',
-      kode_kelas: 'ENG11B',
-      student_count: 28,
-      quiz_count: 6,
-      created_at: '2024-01-20',
-    },
-    {
-      id_kelas: 3,
-      nama_kelas: 'Kelas 9A - IPA',
-      deskripsi: 'Ilmu Pengetahuan Alam Kelas 9',
-      kode_kelas: 'IPA9A',
-      student_count: 30,
-      quiz_count: 10,
-      created_at: '2024-02-01',
-    },
-    {
-      id_kelas: 4,
-      nama_kelas: 'Kelas 12 - Persiapan UTBK',
-      deskripsi: 'Persiapan UTBK Saintek',
-      kode_kelas: 'UTBK12',
-      student_count: 25,
-      quiz_count: 15,
-      created_at: '2024-01-10',
-    },
-  ];
+  const [formData, setFormData] = useState({
+    nama_kelas: '',
+    deskripsi: '',
+  });
 
-  const filteredClasses = classes.filter((cls) =>
-    cls.nama_kelas.toLowerCase().includes(searchQuery.toLowerCase())
+  // FIX: Use teacherAPI instead of classAPI for getting teacher's classes
+  const { data: classesData, loading, error, refetch } = useApi(
+    () => teacherAPI.getClasses({ search: searchTerm }),
+    [searchTerm]
   );
 
-  const handleCopyCode = (code) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
+  const { data: membersData, loading: loadingMembers, refetch: refetchMembers } = useApi(
+    () => selectedClass ? classAPI.getMembers(selectedClass.id_kelas) : Promise.resolve({ data: [] }),
+    [selectedClass]
+  );
+
+  // Parse data with multiple fallbacks to prevent undefined errors
+  const classes = Array.isArray(classesData) 
+    ? classesData 
+    : Array.isArray(classesData?.data) 
+      ? classesData.data 
+      : [];
+      
+  const members = Array.isArray(membersData)
+    ? membersData
+    : Array.isArray(membersData?.data)
+      ? membersData.data
+      : [];
+
+  const filteredClasses = Array.isArray(classes) 
+    ? classes.filter(cls => {
+        const className = cls.nama_kelas || cls.name || '';
+        return className.toLowerCase().includes(searchTerm.toLowerCase());
+      })
+    : [];
+
+  const handleOpenCreateModal = () => {
+    setFormData({ nama_kelas: '', deskripsi: '' });
+    setShowCreateModal(true);
   };
 
+  const handleOpenEditModal = (cls) => {
+    setSelectedClass(cls);
+    setFormData({
+      nama_kelas: cls.nama_kelas || cls.name || '',
+      deskripsi: cls.deskripsi || cls.description || '',
+    });
+    setShowEditModal(true);
+  };
+
+  const handleOpenMembersModal = (cls) => {
+    setSelectedClass(cls);
+    setShowMembersModal(true);
+  };
+
+  const handleCreateClass = async (e) => {
+    e.preventDefault();
+    if (!formData.nama_kelas.trim()) {
+      toast.error('Nama kelas wajib diisi');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Use teacherAPI for creating class
+      await teacherAPI.createClass(formData);
+      toast.success('Kelas berhasil dibuat!');
+      setShowCreateModal(false);
+      setFormData({ nama_kelas: '', deskripsi: '' });
+      refetch();
+    } catch (error) {
+      console.error('Create class error:', error);
+      toast.error(error.message || 'Gagal membuat kelas');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateClass = async (e) => {
+    e.preventDefault();
+    if (!formData.nama_kelas.trim()) {
+      toast.error('Nama kelas wajib diisi');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Use classAPI for updating (generic endpoint)
+      await classAPI.update(selectedClass.id_kelas, formData);
+      toast.success('Kelas berhasil diupdate');
+      setShowEditModal(false);
+      setSelectedClass(null);
+      refetch();
+    } catch (error) {
+      console.error('Update class error:', error);
+      toast.error(error.message || 'Gagal mengupdate kelas');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteClass = async (cls) => {
+    if (!window.confirm(`Yakin ingin menghapus kelas "${cls.nama_kelas || cls.name}"? Semua kuis di kelas ini akan terhapus.`)) {
+      return;
+    }
+
+    try {
+      // Use teacherAPI for deleting
+      await teacherAPI.deleteClass(cls.id_kelas);
+      toast.success('Kelas berhasil dihapus');
+      refetch();
+    } catch (error) {
+      console.error('Delete class error:', error);
+      toast.error(error.message || 'Gagal menghapus kelas');
+    }
+  };
+
+  const handleRemoveMember = async (memberId) => {
+    if (!window.confirm('Yakin ingin mengeluarkan anggota ini dari kelas?')) {
+      return;
+    }
+
+    try {
+      await classAPI.removeMember(selectedClass.id_kelas, memberId);
+      toast.success('Anggota berhasil dikeluarkan');
+      refetchMembers();
+    } catch (error) {
+      console.error('Remove member error:', error);
+      toast.error(error.message || 'Gagal mengeluarkan anggota');
+    }
+  };
+
+  if (loading) {
+    return <div className="p-8 text-center">Memuat kelas...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 text-center">
+        <div className="text-red-600 mb-4">Error: {error.message || 'Gagal memuat data kelas'}</div>
+        <Button onClick={refetch}>Coba Lagi</Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Kelola Kelas</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Buat dan kelola kelas untuk siswa Anda
-          </p>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <GraduationCap className="w-7 h-7 text-purple-600" />
+            Kelas Saya
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">Kelola kelas dan anggota kelas Anda</p>
         </div>
-        <Button variant="primary" icon={Plus} className="w-full sm:w-auto">
+        <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
           Buat Kelas Baru
         </Button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-900/20">
-              <Users className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Kelas</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">{classes.length}</p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20">
-              <UserPlus className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Siswa</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {classes.reduce((sum, cls) => sum + cls.student_count, 0)}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-green-50 dark:bg-green-900/20">
-              <BookOpen className="w-5 h-5 text-green-600 dark:text-green-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Kuis</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {classes.reduce((sum, cls) => sum + cls.quiz_count, 0)}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-orange-50 dark:bg-orange-900/20">
-              <Users className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Rata-rata Siswa</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {Math.round(
-              classes.reduce((sum, cls) => sum + cls.student_count, 0) / classes.length
-            )}
-          </p>
-        </div>
-      </div>
-
       {/* Search */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Cari kelas..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
-          />
-        </div>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Cari kelas..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+        />
       </div>
 
       {/* Classes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filteredClasses.map((cls) => (
-          <div
-            key={cls.id_kelas}
-            className="bg-white dark:bg-gray-900 rounded-xl border-2 border-gray-200 dark:border-gray-800 p-6 hover:shadow-lg hover:border-purple-300 dark:hover:border-purple-700 transition-all"
-          >
-            {/* Header */}
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-start gap-3 flex-1 min-w-0">
-                <div className="p-3 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex-shrink-0">
-                  <Users className="w-6 h-6 text-purple-700 dark:text-purple-300" />
+      {filteredClasses.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredClasses.map((cls) => (
+            <div key={cls.id_kelas} className="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+              <div className="bg-gradient-to-br from-purple-600 to-blue-600 p-6 text-white">
+                <div className="flex items-start justify-between mb-3">
+                  <Badge variant="white" size="sm">{cls.kode_kelas}</Badge>
+                  <div className="flex items-center gap-1 text-sm">
+                    <Users className="w-4 h-4" />
+                    <span>{cls.memberCount || 0}</span>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-lg text-gray-900 dark:text-gray-100 truncate">
-                    {cls.nama_kelas}
-                  </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
-                    {cls.deskripsi}
-                  </p>
-                </div>
+                <h3 className="text-xl font-bold mb-2">{cls.nama_kelas || cls.name || 'Unnamed Class'}</h3>
+                <p className="text-sm text-purple-100 line-clamp-2">
+                  {cls.deskripsi || cls.description || 'Tidak ada deskripsi'}
+                </p>
               </div>
 
-              {/* Action Menu */}
-              <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors flex-shrink-0">
-                <MoreVertical className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Class Code */}
-            <div className="mb-4 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Kode Kelas</p>
-                  <p className="font-mono font-bold text-lg text-purple-700 dark:text-purple-300">
-                    {cls.kode_kelas}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleCopyCode(cls.kode_kelas)}
-                  className="p-2 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 transition-colors"
+              <div className="p-4 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Users}
+                  onClick={() => handleOpenMembersModal(cls)}
+                  className="flex-1"
                 >
-                  {copiedCode === cls.kode_kelas ? (
-                    <Check className="w-5 h-5" />
-                  ) : (
-                    <Copy className="w-5 h-5" />
-                  )}
-                </button>
+                  Anggota
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Edit2}
+                  onClick={() => handleOpenEditModal(cls)}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Trash2}
+                  onClick={() => handleDeleteClass(cls)}
+                  className="text-red-600 hover:bg-red-50"
+                />
               </div>
             </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                <UserPlus className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                <div>
-                  <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                    {cls.student_count}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">Siswa</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                <BookOpen className="w-5 h-5 text-green-600 dark:text-green-400" />
-                <div>
-                  <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                    {cls.quiz_count}
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">Kuis</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2 pt-4 border-t border-gray-200 dark:border-gray-800">
-              <Button variant="outline" size="sm" icon={UserPlus} className="flex-1">
-                Lihat Siswa
-              </Button>
-              <Button variant="outline" size="sm" icon={BookOpen} className="flex-1">
-                Kuis
-              </Button>
-              <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors">
-                <Edit2 className="w-4 h-4" />
-              </button>
-              <button className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 transition-colors">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Empty State */}
-      {filteredClasses.length === 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-12 text-center">
-          <Users className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-            Belum ada kelas
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            Buat kelas pertama Anda dan undang siswa untuk bergabung
-          </p>
-          <Button variant="primary" icon={Plus}>
-            Buat Kelas Baru
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
+          <GraduationCap className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-slate-900 mb-2">Belum Ada Kelas</h3>
+          <p className="text-sm text-slate-500 mb-6">Buat kelas pertama Anda untuk memulai</p>
+          <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
+            Buat Kelas
           </Button>
         </div>
       )}
+
+      {/* Create Modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Buat Kelas Baru"
+      >
+        <form onSubmit={handleCreateClass} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Nama Kelas *</label>
+            <input
+              type="text"
+              value={formData.nama_kelas}
+              onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
+              placeholder="Contoh: Matematika 10A"
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi</label>
+            <textarea
+              value={formData.deskripsi}
+              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+              placeholder="Deskripsi kelas (opsional)"
+              rows={3}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShowCreateModal(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button variant="primary" type="submit" disabled={submitting} className="flex-1">
+              {submitting ? 'Menyimpan...' : 'Buat Kelas'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Modal */}
+      <Modal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Edit Kelas"
+      >
+        <form onSubmit={handleUpdateClass} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Nama Kelas *</label>
+            <input
+              type="text"
+              value={formData.nama_kelas}
+              onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi</label>
+            <textarea
+              value={formData.deskripsi}
+              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+              rows={3}
+              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShowEditModal(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button variant="primary" type="submit" disabled={submitting} className="flex-1">
+              {submitting ? 'Menyimpan...' : 'Update'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Members Modal */}
+      <Modal
+        isOpen={showMembersModal}
+        onClose={() => {
+          setShowMembersModal(false);
+          setSelectedClass(null);
+        }}
+        title={`Anggota Kelas: ${selectedClass?.nama_kelas || ''}`}
+        size="lg"
+      >
+        <div className="space-y-4">
+          {selectedClass && (
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+              <div className="text-sm text-purple-900">
+                <span className="font-semibold">Kode Kelas:</span> {selectedClass.kode_kelas}
+              </div>
+              <div className="text-xs text-purple-700 mt-1">
+                Bagikan kode ini kepada siswa untuk bergabung ke kelas
+              </div>
+            </div>
+          )}
+
+          {loadingMembers ? (
+            <div className="text-center py-8 text-slate-500">Memuat anggota...</div>
+          ) : members.length > 0 ? (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {members.map((member) => (
+                <div
+                  key={member.id || member.userId}
+                  className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900">{member.name || member.nama}</div>
+                    <div className="text-sm text-slate-500">{member.email}</div>
+                    <div className="text-xs text-slate-400 mt-1">
+                      Bergabung: {new Date(member.joinedAt || member.tanggal_gabung).toLocaleDateString('id-ID')}
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={X}
+                    onClick={() => handleRemoveMember(member.id || member.id_anggota)}
+                    className="text-red-600 hover:bg-red-50"
+                  >
+                    Keluarkan
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-slate-500">
+              <Users className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+              <p>Belum ada anggota di kelas ini</p>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

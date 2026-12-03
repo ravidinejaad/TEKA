@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from './components/ui/Toast';
+import { useAuth } from './context/AuthContext';
 
 // Context Providers
 import { AuthProvider } from './context/AuthContext';
@@ -9,26 +10,59 @@ import { QuizProvider } from './context/QuizContext';
 
 // Layout
 import DashboardLayout from './components/layout/DashboardLayout';
+import AdminLayout from './components/layout/AdminLayout';
 
 // Public Pages
 import LandingPage from './pages/public/LandingPage';
 import LoginPage from './pages/public/LoginPage';
 import RegisterPage from './pages/public/RegisterPage';
-
-// Dashboard Pages
-import DashboardPage from './pages/dashboard/DashboardPage';
-import ClassesPage from './pages/dashboard/ClassesPage';
-import MyQuizzesPage from './pages/dashboard/MyQuizzesPage';
-import HistoryPage from './pages/dashboard/HistoryPage';
-import ProfilePage from './pages/dashboard/ProfilePage';
-
-// Quiz Pages (inside dashboard layout)
+import QuizPlayPage from './pages/public/QuizPlayPage';
+import QuizResultPage from './pages/public/QuizResultPage';
 import QuizzesPage from './pages/public/QuizzesPage';
 import QuizDetailPage from './pages/public/QuizDetailPage';
 
-// Quiz Play & Result (full-screen, no sidebar)
-import QuizPlayPage from './pages/public/QuizPlayPage';
-import QuizResultPage from './pages/public/QuizResultPage';
+// Student Dashboard Pages
+import DashboardPage from './pages/dashboard/DashboardPage';
+import ClassesPage from './pages/dashboard/ClassesPage';
+import ClassDetailPage from './pages/dashboard/ClassDetailPage';
+import HistoryPage from './pages/dashboard/HistoryPage';
+import ProfilePage from './pages/dashboard/ProfilePage';
+
+// Admin Pages (placeholder - will be created)
+import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminUsersPage from './pages/admin/AdminUsersPage';
+import AdminQuizzesPage from './pages/admin/AdminQuizzesPage';
+import AdminClassesPage from './pages/admin/AdminClassesPage';
+
+// Teacher Pages (placeholder - will be created)
+import TeacherDashboard from './pages/teacher/TeacherDashboard';
+import TeacherClassesPage from './pages/teacher/TeacherClassesPage';
+import TeacherQuizzesPage from './pages/teacher/TeacherQuizzesPage';
+import TeacherQuestionsPage from './pages/teacher/TeacherQuestionsPage';
+
+// Shared Pages
+import NotificationsPage from './pages/NotificationsPage';
+
+// Debug Page
+import DebugPage from './pages/DebugPage';
+
+// Protected Route Component
+const ProtectedRoute = ({ children, allowedRoles }) => {
+  const { user, isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user?.role)) {
+    // Redirect based on actual role
+    if (user?.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+    if (user?.role === 'teacher') return <Navigate to="/teacher/dashboard" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+};
 
 export default function App() {
   return (
@@ -41,19 +75,97 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            
+            {/* Debug Route - Accessible when logged in */}
+            <Route path="/debug" element={<DebugPage />} />
 
-            {/* Quiz Play & Result — full-screen, auth protected via page-level check */}
-            <Route path="/quiz/play/:attemptId" element={<QuizPlayPage />} />
-            <Route path="/quiz/result/:attemptId" element={<QuizResultPage />} />
+            {/* Notifications - Accessible for all authenticated users */}
+            <Route 
+              path="/notifications" 
+              element={
+                <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+                  <NotificationsPage />
+                </ProtectedRoute>
+              } 
+            />
 
-            {/* Protected Dashboard Routes */}
-            <Route path="/dashboard" element={<DashboardLayout />}>
+            {/* Quiz Play & Result (accessible after starting quiz) */}
+            <Route 
+              path="/quiz/play/:attemptId" 
+              element={
+                <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+                  <QuizPlayPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/quiz/result/:attemptId" 
+              element={
+                <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
+                  <QuizResultPage />
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Student Dashboard Routes */}
+            <Route 
+              path="/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
               <Route index element={<DashboardPage />} />
               <Route path="classes" element={<ClassesPage />} />
-              <Route path="my-quizzes" element={<MyQuizzesPage />} />
-              <Route path="quizzes" element={<QuizzesPage />} />
-              <Route path="quizzes/:id" element={<QuizDetailPage />} />
+              <Route path="class-detail" element={<ClassDetailPage />} />
               <Route path="history" element={<HistoryPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+
+            {/* Student Browse Quizzes - Use DashboardLayout */}
+            <Route 
+              path="/quizzes" 
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<QuizzesPage />} />
+              <Route path=":id" element={<QuizDetailPage />} />
+            </Route>
+
+            {/* Admin Dashboard Routes */}
+            <Route 
+              path="/admin" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="quizzes" element={<AdminQuizzesPage />} />
+              <Route path="classes" element={<AdminClassesPage />} />
+            </Route>
+
+            {/* Teacher Dashboard Routes */}
+            <Route 
+              path="/teacher" 
+              element={
+                <ProtectedRoute allowedRoles={['teacher']}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="/teacher/dashboard" replace />} />
+              <Route path="dashboard" element={<TeacherDashboard />} />
+              <Route path="classes" element={<TeacherClassesPage />} />
+              <Route path="quizzes" element={<TeacherQuizzesPage />} />
+              <Route path="questions" element={<TeacherQuestionsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
 
@@ -65,3 +177,4 @@ export default function App() {
     </ThemeProvider>
   );
 }
+

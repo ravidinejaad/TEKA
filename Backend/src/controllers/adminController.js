@@ -315,236 +315,49 @@ export async function getSystemHealth(req, res) {
   }
 }
 
-// Get admin stats for dashboard
-export async function getAdminStats(req, res) {
-  try {
-    // Total users
-    const userCount = await queryOne('SELECT COUNT(*) as total FROM users');
-    
-    // Total quizzes
-    const quizCount = await queryOne('SELECT COUNT(*) as total FROM quizzes');
-    
-    // Total categories
-    const categoryCount = await queryOne('SELECT COUNT(*) as total FROM categories');
-    
-    // Today's activity
-    const today = new Date().toISOString().split('T')[0];
-    const todayActivity = await queryOne(
-      `SELECT COUNT(*) as total FROM quiz_attempts WHERE DATE(waktu_mulai) = ?`,
-      [today]
-    );
-
-    res.json({
-      success: true,
-      message: 'Admin stats berhasil diambil',
-      data: {
-        totalUsers: userCount.total || 0,
-        totalQuizzes: quizCount.total || 0,
-        totalCategories: categoryCount.total || 0,
-        todayActivity: todayActivity.total || 0,
-      }
-    });
-  } catch (error) {
-    console.error('Get admin stats error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Terjadi kesalahan saat mengambil stats admin',
-      data: null
-    });
-  }
-}
-
-// Get recent activity
-export async function getRecentActivity(req, res) {
-  try {
-    const { limit = 5 } = req.query;
-    const limitNum = Math.min(50, parseInt(limit) || 5);
-
-    // Get recent quiz attempts
-    const recentAttempts = await query(
-      `SELECT 
-        qa.id_percobaan,
-        qa.waktu_mulai as created_at,
-        u.nama as user,
-        'Menyelesaikan kuis' as action,
-        'complete' as type
-       FROM quiz_attempts qa
-       JOIN users u ON qa.id_user = u.id_user
-       WHERE qa.status = 'graded'
-       ORDER BY qa.waktu_kirim DESC
-       LIMIT ?`,
-      [limitNum]
-    );
-
-    // Get recent user registrations
-    const recentUsers = await query(
-      `SELECT 
-        id_user,
-        created_at,
-        nama as user,
-        'Mendaftar sebagai user baru' as action,
-        'register' as type
-       FROM users
-       ORDER BY created_at DESC
-       LIMIT ?`,
-      [limitNum]
-    );
-
-    // Combine and sort
-    const activities = [...recentAttempts, ...recentUsers]
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .slice(0, limitNum);
-
-    res.json({
-      success: true,
-      message: 'Recent activity berhasil diambil',
-      data: activities
-    });
-  } catch (error) {
-    console.error('Get recent activity error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Terjadi kesalahan saat mengambil recent activity',
-      data: null
-    });
-  }
-}
-
-// Get all users (admin only - for user management)
+// Get all users (admin only)
 export async function getAllUsers(req, res) {
   try {
-    const { 
-      role, 
-      status_aktif, 
-      search,
-      sort = 'created_at',
-      order = 'DESC',
-      limit = 10,
-      offset = 0 
-    } = req.query;
+    const { search, role } = req.query;
 
-    let whereClauses = [];
-    let params = [];
-
-    if (role) {
-      whereClauses.push('role = ?');
-      params.push(role);
-    }
-
-    if (status_aktif !== undefined) {
-      whereClauses.push('status_aktif = ?');
-      params.push(status_aktif === 'true' || status_aktif === '1');
-    }
+    let sql = `
+      SELECT 
+        id_user as id,
+        nama as name,
+        email,
+        role,
+        status_aktif,
+        created_at as createdAt,
+        updated_at as updatedAt
+      FROM users
+      WHERE 1=1
+    `;
+    const params = [];
 
     if (search) {
-      whereClauses.push('(nama LIKE ? OR email LIKE ?)');
+      sql += ` AND (nama LIKE ? OR email LIKE ?)`;
       params.push(`%${search}%`, `%${search}%`);
     }
 
-    const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
-    
-    const validSorts = ['nama', 'email', 'role', 'created_at', 'status_aktif'];
-    const sortField = validSorts.includes(sort) ? sort : 'created_at';
-    const sortOrder = order.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-
-    const limitNum = Math.min(100, parseInt(limit) || 10);
-    const offsetNum = Math.max(0, parseInt(offset) || 0);
-
-    const users = await query(
-      `SELECT id_user, nama, email, role, status_aktif, created_at, updated_at
-       FROM users
-       ${whereSQL}
-       ORDER BY ${sortField} ${sortOrder}
-       LIMIT ? OFFSET ?`,
-      [...params, limitNum, offsetNum]
-    );
-
-    const totalResult = await queryOne(
-      `SELECT COUNT(*) as total FROM users ${whereSQL}`,
-      params
-    );
-
-    res.json({
-      success: true,
-      message: 'Users berhasil diambil',
-      data: users,
-      meta: {
-        total: totalResult.total,
-        limit: limitNum,
-        offset: offsetNum
-      }
-    });
-  } catch (error) {
-    console.error('Get all users error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Terjadi kesalahan saat mengambil data users',
-      data: null
-    });
-  }
-}
-
-// Update user (admin only)
-export async function updateUser(req, res) {
-  try {
-    const { id } = req.params;
-    const { nama, email, role, status_aktif } = req.body;
-
-    const updates = [];
-    const params = [];
-
-    if (nama) {
-      updates.push('nama = ?');
-      params.push(nama);
-    }
-
-    if (email) {
-      updates.push('email = ?');
-      params.push(email);
-    }
-
     if (role) {
-      updates.push('role = ?');
+      sql += ` AND role = ?`;
       params.push(role);
     }
 
-    if (status_aktif !== undefined) {
-      updates.push('status_aktif = ?');
-      params.push(status_aktif);
-    }
+    sql += ` ORDER BY created_at DESC`;
 
-    if (updates.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Tidak ada data yang diupdate',
-        data: null
-      });
-    }
-
-    updates.push('updated_at = NOW()');
-    params.push(id);
-
-    await query(
-      `UPDATE users SET ${updates.join(', ')} WHERE id_user = ?`,
-      params
-    );
-
-    const updatedUser = await queryOne(
-      'SELECT id_user, nama, email, role, status_aktif, created_at, updated_at FROM users WHERE id_user = ?',
-      [id]
-    );
+    const users = await query(sql, params);
 
     res.json({
       success: true,
-      message: 'User berhasil diupdate',
-      data: updatedUser
+      data: users,
     });
   } catch (error) {
-    console.error('Update user error:', error);
+    console.error('Error fetching users:', error);
     res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan saat mengupdate user',
-      data: null
+      message: 'Gagal mengambil daftar pengguna',
+      error: error.message,
     });
   }
 }
@@ -555,216 +368,752 @@ export async function deleteUser(req, res) {
     const { id } = req.params;
 
     // Check if user exists
-    const user = await queryOne('SELECT id_user FROM users WHERE id_user = ?', [id]);
-    
+    const user = await queryOne(`SELECT id_user FROM users WHERE id_user = ?`, [id]);
+
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'User tidak ditemukan',
-        data: null
+        message: 'Pengguna tidak ditemukan',
       });
     }
 
-    // Don't allow deleting yourself
+    // Prevent deleting yourself
     if (parseInt(id) === req.user.id_user) {
       return res.status(400).json({
         success: false,
-        message: 'Tidak dapat menghapus akun sendiri',
-        data: null
+        message: 'Anda tidak dapat menghapus akun Anda sendiri',
       });
     }
 
-    await query('DELETE FROM users WHERE id_user = ?', [id]);
+    await query(`DELETE FROM users WHERE id_user = ?`, [id]);
 
     res.json({
       success: true,
-      message: 'User berhasil dihapus',
-      data: null
+      message: 'Pengguna berhasil dihapus',
     });
   } catch (error) {
-    console.error('Delete user error:', error);
+    console.error('Error deleting user:', error);
     res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan saat menghapus user',
-      data: null
+      message: 'Gagal menghapus pengguna',
+      error: error.message,
     });
   }
 }
 
-// Create new user (admin only)
+// Get all categories (admin only)
+export async function getAllCategories(req, res) {
+  try {
+    const { search } = req.query;
+
+    let sql = `
+      SELECT 
+        id_kategori as id,
+        nama_kategori as name,
+        created_at as createdAt
+      FROM categories
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (search) {
+      sql += ` AND nama_kategori LIKE ?`;
+      params.push(`%${search}%`);
+    }
+
+    sql += ` ORDER BY nama_kategori ASC`;
+
+    const categories = await query(sql, params);
+
+    res.json({
+      success: true,
+      data: categories,
+    });
+  } catch (error) {
+    console.error('Error fetching categories:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Create category (admin only)
+export async function createCategory(req, res) {
+  try {
+    const { name } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kategori wajib diisi',
+      });
+    }
+
+    const result = await query(
+      `INSERT INTO categories (nama_kategori) VALUES (?)`,
+      [name.trim()]
+    );
+
+    const newCategory = {
+      id: result.insertId,
+      name: name.trim(),
+      createdAt: new Date(),
+    };
+
+    res.status(201).json({
+      success: true,
+      message: 'Kategori berhasil dibuat',
+      data: newCategory,
+    });
+  } catch (error) {
+    console.error('Error creating category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Update category (admin only)
+export async function updateCategory(req, res) {
+  try {
+    const { id } = req.params;
+    const { name } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kategori wajib diisi',
+      });
+    }
+
+    // Check if category exists
+    const category = await queryOne(
+      `SELECT id_kategori FROM categories WHERE id_kategori = ?`,
+      [id]
+    );
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kategori tidak ditemukan',
+      });
+    }
+
+    // Update category
+    await query(
+      `UPDATE categories SET nama_kategori = ? WHERE id_kategori = ?`,
+      [name.trim(), id]
+    );
+
+    const updatedCategory = {
+      id: parseInt(id),
+      name: name.trim(),
+      updatedAt: new Date(),
+    };
+
+    res.json({
+      success: true,
+      message: 'Kategori berhasil diupdate',
+      data: updatedCategory,
+    });
+  } catch (error) {
+    console.error('Error updating category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Delete category (admin only)
+export async function deleteCategory(req, res) {
+  try {
+    const { id } = req.params;
+
+    const category = await queryOne(
+      `SELECT id_kategori FROM categories WHERE id_kategori = ?`,
+      [id]
+    );
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kategori tidak ditemukan',
+      });
+    }
+
+    await query(`DELETE FROM categories WHERE id_kategori = ?`, [id]);
+
+    res.json({
+      success: true,
+      message: 'Kategori berhasil dihapus',
+    });
+  } catch (error) {
+    console.error('Error deleting category:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus kategori',
+      error: error.message,
+    });
+  }
+}
+
+// Create user (admin only)
 export async function createUser(req, res) {
   try {
-    const { nama, email, password, role = 'student', status_aktif = true } = req.body;
+    const { nama, email, password, role } = req.body;
 
-    console.log('Create user request:', { nama, email, role, status_aktif, passwordLength: password?.length });
-
-    // Validation
-    if (!nama || !email || !password) {
+    if (!nama || !email || !password || !role) {
       return res.status(400).json({
         success: false,
-        message: 'Nama, email, dan password harus diisi',
-        data: null
+        message: 'Semua field wajib diisi',
       });
     }
 
-    // Validate password length
-    if (password.length < 8) {
+    if (!['student', 'teacher', 'admin'].includes(role)) {
       return res.status(400).json({
         success: false,
-        message: 'Password minimal 8 karakter',
-        data: null
+        message: 'Role tidak valid',
       });
     }
 
-    // Check if email already exists
-    const existingUser = await queryOne(
+    // Check if email exists
+    const existing = await queryOne(
       'SELECT id_user FROM users WHERE email = ?',
       [email]
     );
 
-    if (existingUser) {
+    if (existing) {
       return res.status(409).json({
         success: false,
         message: 'Email sudah terdaftar',
-        data: null
       });
     }
 
-    // Hash password using hashPassword from password utility
-    const { hashPassword } = await import('../utils/password.js');
-    const password_hash = await hashPassword(password);
-
-    console.log('Password hashed successfully');
+    // Hash password
+    const bcrypt = await import('bcryptjs');
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     // Insert user
     const result = await query(
-      'INSERT INTO users (nama, email, password_hash, role, status_aktif) VALUES (?, ?, ?, ?, ?)',
-      [nama, email, password_hash, role, status_aktif === true || status_aktif === 1 || status_aktif === '1' ? 1 : 0]
+      'INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, ?)',
+      [nama, email, hashedPassword, role]
     );
-
-    console.log('User inserted, ID:', result.insertId);
-
-    // Get created user
-    const newUser = await queryOne(
-      'SELECT id_user, nama, email, role, status_aktif, created_at FROM users WHERE id_user = ?',
-      [result.insertId]
-    );
-
-    console.log('User created successfully:', newUser.id_user);
 
     res.status(201).json({
       success: true,
       message: 'User berhasil dibuat',
-      data: newUser
+      data: {
+        id: result.insertId,
+        nama,
+        email,
+        role,
+      },
     });
   } catch (error) {
-    console.error('Create user error:', error);
+    console.error('Error creating user:', error);
     res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan saat membuat user: ' + error.message,
-      data: null
+      message: 'Gagal membuat user',
+      error: error.message,
     });
   }
 }
 
-
-// Test create user (untuk debugging)
-export async function testCreateUser(req, res) {
+// Update user (admin only)
+export async function updateUser(req, res) {
   try {
-    // Test insert sederhana
-    const testData = {
-      nama: 'Test User Debug',
-      email: 'testdebug' + Date.now() + '@example.com',
-      password_hash: '$2a$10$NO9zZZ0HB0XYtwtXqo8rBO9Q.DTuVF0WkNfhh8Il5AmVkXFBHihP2',
-      role: 'student',
-      status_aktif: 1
-    };
+    const { id } = req.params;
+    const { nama, email, password, role, status_aktif } = req.body;
 
-    console.log('Testing insert with:', testData);
-
-    const result = await query(
-      'INSERT INTO users (nama, email, password_hash, role, status_aktif) VALUES (?, ?, ?, ?, ?)',
-      [testData.nama, testData.email, testData.password_hash, testData.role, testData.status_aktif]
+    // Check if user exists
+    const user = await queryOne(
+      'SELECT id_user FROM users WHERE id_user = ?',
+      [id]
     );
 
-    console.log('Insert result:', result);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User tidak ditemukan',
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (nama) {
+      updates.push('nama = ?');
+      values.push(nama);
+    }
+
+    if (email) {
+      // Check if email already used by another user
+      const emailExists = await queryOne(
+        'SELECT id_user FROM users WHERE email = ? AND id_user != ?',
+        [email, id]
+      );
+
+      if (emailExists) {
+        return res.status(409).json({
+          success: false,
+          message: 'Email sudah digunakan user lain',
+        });
+      }
+
+      updates.push('email = ?');
+      values.push(email);
+    }
+
+    if (password) {
+      const bcrypt = await import('bcryptjs');
+      const hashedPassword = await bcrypt.hash(password, 10);
+      updates.push('password_hash = ?');
+      values.push(hashedPassword);
+    }
+
+    if (role && ['student', 'teacher', 'admin'].includes(role)) {
+      updates.push('role = ?');
+      values.push(role);
+    }
+
+    if (status_aktif !== undefined) {
+      updates.push('status_aktif = ?');
+      values.push(status_aktif);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tidak ada data yang diupdate',
+      });
+    }
+
+    values.push(id);
+    await query(
+      `UPDATE users SET ${updates.join(', ')} WHERE id_user = ?`,
+      values
+    );
+
+    const updatedUser = await queryOne(
+      'SELECT id_user as id, nama, email, role, status_aktif FROM users WHERE id_user = ?',
+      [id]
+    );
 
     res.json({
       success: true,
-      message: 'Test insert berhasil',
-      data: { insertId: result.insertId }
+      message: 'User berhasil diupdate',
+      data: updatedUser,
     });
   } catch (error) {
-    console.error('Test insert error:', error);
+    console.error('Error updating user:', error);
     res.status(500).json({
       success: false,
-      message: 'Test insert gagal: ' + error.message,
-      error: error.stack
+      message: 'Gagal mengupdate user',
+      error: error.message,
     });
   }
 }
-
 
 // Get all quizzes (admin only)
 export async function getAllQuizzes(req, res) {
   try {
-    const { limit = 100 } = req.query;
-    const limitNum = Math.min(500, parseInt(limit) || 100);
+    const { search, status, page = 1, limit = 20 } = req.query;
 
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, parseInt(limit) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    let whereConditions = ['1=1'];
+    let params = [];
+
+    if (search) {
+      whereConditions.push('(q.judul LIKE ? OR c.nama_kelas LIKE ? OR u.nama LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    if (status) {
+      whereConditions.push('q.status = ?');
+      params.push(status);
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get count
+    const countResult = await queryOne(
+      `SELECT COUNT(*) as total 
+       FROM quizzes q 
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}`,
+      params
+    );
+
+    // Get quizzes
     const quizzes = await query(
-      `SELECT q.*, c.nama_kelas 
+      `SELECT 
+        q.id_kuis as id,
+        q.judul as title,
+        q.deskripsi as description,
+        q.status,
+        q.durasi_menit,
+        q.waktu_mulai,
+        q.waktu_selesai,
+        q.created_at as createdAt,
+        c.id_kelas as classId,
+        c.nama_kelas as className,
+        u.id_user as teacherId,
+        u.nama as teacherName,
+        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis) as attemptCount,
+        (SELECT COUNT(*) FROM quiz_questions WHERE id_kuis = q.id_kuis) as questionCount
        FROM quizzes q
-       LEFT JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}
        ORDER BY q.created_at DESC
-       LIMIT ?`,
-      [limitNum]
+       LIMIT ? OFFSET ?`,
+      [...params, limitNum, offset]
     );
 
     res.json({
       success: true,
-      message: 'Daftar kuis berhasil diambil',
-      data: quizzes
+      data: {
+        quizzes,
+        pagination: {
+          current_page: pageNum,
+          per_page: limitNum,
+          total: countResult.total,
+          total_pages: Math.ceil(countResult.total / limitNum),
+        },
+      },
     });
   } catch (error) {
-    console.error('Get all quizzes error:', error);
+    console.error('Error fetching quizzes:', error);
     res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan saat mengambil daftar kuis',
-      data: null
+      message: 'Gagal mengambil daftar kuis',
+      error: error.message,
     });
   }
 }
 
-// Delete quiz (admin only)
+// Admin CRUD for Classes
+export async function createClass(req, res) {
+  try {
+    const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
+
+    if (!nama_kelas || !id_pengajar) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama kelas dan pengajar wajib diisi'
+      });
+    }
+
+    const result = await query(
+      'INSERT INTO classes (nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar) VALUES (?, ?, ?, ?, ?)',
+      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Kelas berhasil dibuat',
+      data: { id_kelas: result.insertId, ...req.body }
+    });
+  } catch (error) {
+    console.error('Create class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kelas',
+      error: error.message
+    });
+  }
+}
+
+export async function updateClass(req, res) {
+  try {
+    const { id } = req.params;
+    const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
+
+    await query(
+      'UPDATE classes SET nama_kelas = ?, deskripsi = ?, kode_kelas = ?, id_kategori = ?, id_pengajar = ? WHERE id_kelas = ?',
+      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar, id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Kelas berhasil diupdate'
+    });
+  } catch (error) {
+    console.error('Update class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kelas',
+      error: error.message
+    });
+  }
+}
+
+export async function deleteClass(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('DELETE FROM classes WHERE id_kelas = ?', [id]);
+
+    res.json({
+      success: true,
+      message: 'Kelas berhasil dihapus'
+    });
+  } catch (error) {
+    console.error('Delete class error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menghapus kelas',
+      error: error.message
+    });
+  }
+}
+
+// Admin CRUD for Quizzes
+export async function createQuiz(req, res) {
+  try {
+    const {
+      id_kelas,
+      judul,
+      deskripsi,
+      durasi_menit,
+      waktu_mulai,
+      waktu_selesai,
+      status = 'draft'
+    } = req.body;
+
+    if (!id_kelas || !judul) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID kelas dan judul wajib diisi'
+      });
+    }
+
+    const result = await query(
+      `INSERT INTO quizzes (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Kuis berhasil dibuat',
+      data: { id_kuis: result.insertId, ...req.body }
+    });
+  } catch (error) {
+    console.error('Create quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal membuat kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function updateQuiz(req, res) {
+  try {
+    const { id } = req.params;
+    const {
+      id_kelas,
+      judul,
+      deskripsi,
+      durasi_menit,
+      waktu_mulai,
+      waktu_selesai,
+      status
+    } = req.body;
+
+    await query(
+      `UPDATE quizzes 
+       SET id_kelas = ?, judul = ?, deskripsi = ?, durasi_menit = ?, 
+           waktu_mulai = ?, waktu_selesai = ?, status = ?
+       WHERE id_kuis = ?`,
+      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil diupdate'
+    });
+  } catch (error) {
+    console.error('Update quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengupdate kuis',
+      error: error.message
+    });
+  }
+}
+
 export async function deleteQuiz(req, res) {
   try {
     const { id } = req.params;
 
-    // Check if quiz exists
-    const quiz = await queryOne('SELECT id_kuis FROM quizzes WHERE id_kuis = ?', [id]);
-    
-    if (!quiz) {
-      return res.status(404).json({
-        success: false,
-        message: 'Kuis tidak ditemukan',
-        data: null
-      });
-    }
-
-    // Delete quiz (cascade will delete related data)
     await query('DELETE FROM quizzes WHERE id_kuis = ?', [id]);
 
     res.json({
       success: true,
-      message: 'Kuis berhasil dihapus',
-      data: null
+      message: 'Kuis berhasil dihapus'
     });
   } catch (error) {
     console.error('Delete quiz error:', error);
     res.status(500).json({
       success: false,
-      message: 'Terjadi kesalahan saat menghapus kuis',
-      data: null
+      message: 'Gagal menghapus kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function publishQuiz(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', ['published', id]);
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil dipublikasikan'
+    });
+  } catch (error) {
+    console.error('Publish quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mempublikasikan kuis',
+      error: error.message
+    });
+  }
+}
+
+export async function closeQuiz(req, res) {
+  try {
+    const { id } = req.params;
+
+    await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', ['closed', id]);
+
+    res.json({
+      success: true,
+      message: 'Kuis berhasil ditutup'
+    });
+  } catch (error) {
+    console.error('Close quiz error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal menutup kuis',
+      error: error.message
+    });
+  }
+}
+
+// Get all classes (admin only)
+export async function getAllClasses(req, res) {
+  try {
+    const { search, page = 1, limit = 20 } = req.query;
+
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, parseInt(limit) || 20);
+    const offset = (pageNum - 1) * limitNum;
+
+    let whereConditions = ['1=1'];
+    let params = [];
+
+    if (search) {
+      whereConditions.push('(c.nama_kelas LIKE ? OR u.nama LIKE ?)');
+      params.push(`%${search}%`, `%${search}%`);
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get count
+    const countResult = await queryOne(
+      `SELECT COUNT(*) as total 
+       FROM classes c
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}`,
+      params
+    );
+
+    // Get classes
+    const classes = await query(
+      `SELECT 
+        c.id_kelas as id,
+        c.nama_kelas as name,
+        c.kode_kelas as code,
+        c.deskripsi as description,
+        c.created_at as createdAt,
+        u.id_user as teacherId,
+        u.nama as teacherName,
+        u.email as teacherEmail,
+        (SELECT COUNT(*) FROM class_members WHERE id_kelas = c.id_kelas) as memberCount,
+        (SELECT COUNT(*) FROM quizzes WHERE id_kelas = c.id_kelas) as quizCount
+       FROM classes c
+       JOIN users u ON c.id_pengajar = u.id_user
+       WHERE ${whereClause}
+       ORDER BY c.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limitNum, offset]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        classes,
+        pagination: {
+          current_page: pageNum,
+          per_page: limitNum,
+          total: countResult.total,
+          total_pages: Math.ceil(countResult.total / limitNum),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching classes:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil daftar kelas',
+      error: error.message,
+    });
+  }
+}
+
+// Get class members (admin only)
+export async function getClassMembers(req, res) {
+  try {
+    const { classId } = req.params;
+
+    const members = await query(
+      `SELECT 
+        cm.id_anggota as id,
+        u.id_user as userId,
+        u.nama as name,
+        u.email,
+        cm.tanggal_gabung as joinedAt
+       FROM class_members cm
+       JOIN users u ON cm.id_user = u.id_user
+       WHERE cm.id_kelas = ?
+       ORDER BY cm.tanggal_gabung DESC`,
+      [classId]
+    );
+
+    res.json({
+      success: true,
+      data: members,
+    });
+  } catch (error) {
+    console.error('Error fetching class members:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Gagal mengambil anggota kelas',
+      error: error.message,
     });
   }
 }

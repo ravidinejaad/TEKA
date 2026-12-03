@@ -6,49 +6,111 @@ import {
   LayoutDashboard,
   GraduationCap,
   BookOpen,
-  Compass,
   History,
   User,
   LogOut,
+  Users,
+  FolderTree,
+  BarChart3,
+  Settings,
 } from 'lucide-react';
 
 export default function Sidebar({ onCloseMobile }) {
   const { user, logout } = useAuth();
   const isTeacher = user?.role === 'teacher';
+  const isAdmin = user?.role === 'admin';
 
-  const navItems = [
-    {
-      to: '/dashboard',
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      end: true,
-    },
-    {
-      to: '/dashboard/classes',
-      label: 'Kelas',
-      icon: GraduationCap,
-    },
-    {
-      to: '/dashboard/my-quizzes',
-      label: isTeacher ? 'Kuis Saya' : 'Kuis Terdaftar',
-      icon: BookOpen,
-    },
-    {
-      to: '/dashboard/quizzes',
-      label: 'Jelajahi Kuis',
-      icon: Compass,
-    },
-    {
-      to: '/dashboard/history',
-      label: 'Riwayat Kuis',
-      icon: History,
-    },
-    {
-      to: '/dashboard/profile',
-      label: 'Profil Akun',
-      icon: User,
-    },
-  ];
+  // Different menu items based on role
+  const getNavItems = () => {
+    if (isAdmin) {
+      return [
+        {
+          to: '/admin/dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          end: true,
+        },
+        {
+          to: '/admin/users',
+          label: 'Kelola Pengguna',
+          icon: Users,
+        },
+        {
+          to: '/admin/quizzes',
+          label: 'Pengelolaan Kuis',
+          icon: BookOpen,
+        },
+        {
+          to: '/admin/classes',
+          label: 'Pengelolaan Kelas',
+          icon: GraduationCap,
+        },
+      ];
+    }
+
+    if (isTeacher) {
+      return [
+        {
+          to: '/teacher/dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          end: true,
+        },
+        {
+          to: '/teacher/questions',
+          label: 'Bank Soal',
+          icon: BookOpen,
+        },
+        {
+          to: '/teacher/classes',
+          label: 'Kelas Saya',
+          icon: GraduationCap,
+        },
+        {
+          to: '/teacher/quizzes',
+          label: 'Kuis Saya',
+          icon: FolderTree,
+        },
+        {
+          to: '/teacher/profile',
+          label: 'Profil Akun',
+          icon: User,
+        },
+      ];
+    }
+
+    // Student menu
+    return [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        end: true,
+      },
+      {
+        to: '/quizzes',
+        label: 'Jelajahi Kuis',
+        icon: BookOpen,
+      },
+      {
+        to: '/dashboard/classes',
+        label: 'Kelas Saya',
+        icon: GraduationCap,
+      },
+      {
+        to: '/dashboard/history',
+        label: 'Riwayat Kuis',
+        icon: History,
+      },
+      {
+        to: '/dashboard/profile',
+        label: 'Profil Akun',
+        icon: User,
+      },
+    ];
+  };
+
+  const navItems = getNavItems();
 
   return (
     <aside className="w-64 h-full bg-white border-r border-slate-200 flex flex-col justify-between p-4 select-none">
@@ -63,7 +125,7 @@ export default function Sidebar({ onCloseMobile }) {
               TEKA
             </span>
             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-              Dashboard
+              {isAdmin ? 'Admin' : isTeacher ? 'Pengajar' : 'Pelajar'}
             </span>
           </div>
         </div>
@@ -95,7 +157,7 @@ export default function Sidebar({ onCloseMobile }) {
                     <>
                       <Icon
                         className={`w-4 h-4 shrink-0 transition-colors ${
-                          isActive ? 'text-white' : 'text-slate-600'
+                          isActive ? 'text-white' : 'text-slate-600 group-hover:text-purple-600'
                         }`}
                       />
                       <span>{item.label}</span>
@@ -118,7 +180,7 @@ export default function Sidebar({ onCloseMobile }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-slate-900 truncate">{user?.nama || 'Pengguna'}</p>
             <p className="text-[10px] font-bold text-purple-700 capitalize">
-              {user?.role === 'teacher' ? 'Tenaga Pengajar' : 'Pelajar'}
+              {isAdmin ? 'Administrator' : isTeacher ? 'Tenaga Pengajar' : 'Pelajar'}
             </p>
           </div>
         </div>

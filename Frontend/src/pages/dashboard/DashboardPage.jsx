@@ -136,7 +136,7 @@ export default function DashboardPage() {
             <span>Selamat Datang Kembali</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Halo, {user?.nama || 'Pelajar'}! 👋
+            Halo, {user?.nama || 'Pelajar'}! 
           </h1>
           <p className="text-purple-100 text-xs sm:text-sm leading-relaxed">
             Terus tingkatkan pemahamanmu dan raih skor terbaik dalam kuis interaktif hari ini.
@@ -155,7 +155,7 @@ export default function DashboardPage() {
           <Button
             size="md"
             variant="outline"
-            onClick={() => navigate('/dashboard/quizzes')}
+            onClick={() => navigate('/quizzes')}
             icon={BookOpen}
             className="border-white/50 text-white hover:bg-white/10"
           >
@@ -330,7 +330,7 @@ export default function DashboardPage() {
               <div className="text-center py-8 text-slate-400 text-xs">
                 <p>Belum ada riwayat kuis.</p>
                 <button
-                  onClick={() => navigate('/dashboard/quizzes')}
+                  onClick={() => navigate('/quizzes')}
                   className="mt-2 text-purple-600 font-semibold hover:underline block mx-auto"
                 >
                   Mulai Kuis Pertama

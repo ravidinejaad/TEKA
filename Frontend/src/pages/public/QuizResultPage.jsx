@@ -155,7 +155,7 @@ export default function QuizResultPage() {
             variant="primary"
             size="lg"
             className="w-full sm:w-auto shadow-md shadow-purple-200"
-            onClick={() => navigate(`/dashboard/quizzes/${result.id_kuis}`)}
+            onClick={() => navigate(`/quizzes/${result.id_kuis}`)}
             icon={RotateCcw}
           >
             Halaman Kuis

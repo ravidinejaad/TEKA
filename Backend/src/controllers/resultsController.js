@@ -1,4 +1,6 @@
 import { query, queryOne } from '../database/connection.js';
+import { exportQuizResultsToExcel, exportLeaderboardToExcel } from '../utils/exportExcel.js';
+import { exportQuizResultsToPDF, exportLeaderboardToPDF } from '../utils/exportPDF.js';
 
 // Get quiz results for teacher (all students)
 export async function getQuizResults(req, res) {
@@ -332,6 +334,228 @@ export async function getUserStatistics(req, res) {
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil statistik user',
+      data: null
+    });
+  }
+}
+
+// Export quiz results to Excel/PDF
+export async function exportQuizResults(req, res) {
+  try {
+    const { quizId } = req.params;
+    const { format = 'xlsx' } = req.query; // xlsx or pdf
+    const teacherId = req.user.id_user;
+
+    // Verify teacher owns this quiz
+    const quiz = await queryOne(
+      'SELECT q.id_kuis, q.judul, c.id_pengajar FROM quizzes q JOIN classes c ON q.id_kelas = c.id_kelas WHERE q.id_kuis = ?',
+      [quizId]
+    );
+
+    if (!quiz || quiz.id_pengajar !== teacherId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses ke hasil kuis ini',
+        data: null
+      });
+    }
+
+    // Get results
+    const results = await query(
+      `SELECT qa.id_percobaan, u.id_user, u.nama, u.email, qa.waktu_mulai, qa.waktu_kirim, qa.skor,
+              COUNT(qan.id_jawaban) as total_questions,
+              SUM(CASE WHEN qan.is_benar = true THEN 1 ELSE 0 END) as correct_answers
+       FROM quiz_attempts qa
+       JOIN users u ON qa.id_user = u.id_user
+       LEFT JOIN quiz_answers qan ON qa.id_percobaan = qan.id_percobaan
+       WHERE qa.id_kuis = ? AND qa.status = ?
+       GROUP BY qa.id_percobaan
+       ORDER BY qa.skor DESC, qa.waktu_kirim ASC`,
+      [quizId, 'graded']
+    );
+
+    if (results.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Belum ada hasil kuis yang dapat diexport',
+        data: null
+      });
+    }
+
+    let fileBuffer;
+    let filename;
+    let contentType;
+
+    if (format === 'pdf') {
+      fileBuffer = await exportQuizResultsToPDF(quiz, results);
+      filename = `Rekap_${quiz.judul.replace(/[^a-z0-9]/gi, '_')}_${Date.now()}.pdf`;
+      contentType = 'application/pdf';
+    } else {
+      fileBuffer = exportQuizResultsToExcel(quiz, results);
+      filename = `Rekap_${quiz.judul.replace(/[^a-z0-9]/gi, '_')}_${Date.now()}.xlsx`;
+      contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(fileBuffer);
+  } catch (error) {
+    console.error('Export quiz results error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat export hasil kuis',
+      data: null
+    });
+  }
+}
+
+// Export class leaderboard
+export async function exportClassLeaderboard(req, res) {
+  try {
+    const { classId } = req.params;
+    const { format = 'xlsx' } = req.query;
+    const teacherId = req.user.id_user;
+
+    // Check if class belongs to teacher
+    const classData = await queryOne(
+      'SELECT id_kelas, nama_kelas, id_pengajar FROM classes WHERE id_kelas = ?',
+      [classId]
+    );
+
+    if (!classData || classData.id_pengajar !== teacherId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses ke kelas ini',
+        data: null
+      });
+    }
+
+    // Get leaderboard
+    const leaderboard = await query(
+      `SELECT 
+        ROW_NUMBER() OVER (ORDER BY AVG(qa.skor) DESC, COUNT(qa.id_percobaan) DESC) as ranking,
+        u.id_user,
+        u.nama,
+        COUNT(DISTINCT qa.id_percobaan) as total_quizzes,
+        ROUND(AVG(qa.skor), 2) as average_score,
+        MAX(qa.skor) as highest_score,
+        SUM(CASE WHEN qa.skor >= 80 THEN 1 ELSE 0 END) as excellent_count
+       FROM users u
+       JOIN class_members cm ON u.id_user = cm.id_user
+       LEFT JOIN quiz_attempts qa ON u.id_user = qa.id_user AND qa.status = 'graded'
+         AND qa.id_kuis IN (
+           SELECT id_kuis FROM quizzes WHERE id_kelas = ?
+         )
+       WHERE cm.id_kelas = ?
+       GROUP BY u.id_user, u.nama
+       ORDER BY average_score DESC, total_quizzes DESC`,
+      [classId, classId]
+    );
+
+    if (leaderboard.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Belum ada data leaderboard yang dapat diexport',
+        data: null
+      });
+    }
+
+    let fileBuffer;
+    let filename;
+    let contentType;
+
+    if (format === 'pdf') {
+      fileBuffer = await exportLeaderboardToPDF(classData, leaderboard);
+      filename = `Leaderboard_${classData.nama_kelas.replace(/[^a-z0-9]/gi, '_')}_${Date.now()}.pdf`;
+      contentType = 'application/pdf';
+    } else {
+      fileBuffer = exportLeaderboardToExcel(classData, leaderboard);
+      filename = `Leaderboard_${classData.nama_kelas.replace(/[^a-z0-9]/gi, '_')}_${Date.now()}.xlsx`;
+      contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(fileBuffer);
+  } catch (error) {
+    console.error('Export leaderboard error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat export leaderboard',
+      data: null
+    });
+  }
+}
+
+// Get user progress over time (for chart)
+export async function getUserProgress(req, res) {
+  try {
+    const userId = req.user.id_user;
+    const { period = '30d' } = req.query; // 7d, 30d, 90d, all
+
+    let daysAgo;
+    switch (period) {
+      case '7d':
+        daysAgo = 7;
+        break;
+      case '30d':
+        daysAgo = 30;
+        break;
+      case '90d':
+        daysAgo = 90;
+        break;
+      case 'all':
+        daysAgo = 36500; // 100 years
+        break;
+      default:
+        daysAgo = 30;
+    }
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - daysAgo);
+
+    // Get quiz attempts grouped by date
+    const progress = await query(
+      `SELECT 
+        DATE(waktu_kirim) as date,
+        COUNT(*) as quiz_count,
+        ROUND(AVG(skor), 2) as avg_score,
+        MAX(skor) as highest_score,
+        MIN(skor) as lowest_score
+       FROM quiz_attempts
+       WHERE id_user = ? AND status = 'graded' AND waktu_kirim >= ?
+       GROUP BY DATE(waktu_kirim)
+       ORDER BY date ASC`,
+      [userId, startDate.toISOString().split('T')[0]]
+    );
+
+    // Get cumulative stats
+    const cumulative = await query(
+      `SELECT 
+        DATE(waktu_kirim) as date,
+        COUNT(*) OVER (ORDER BY DATE(waktu_kirim)) as cumulative_quizzes,
+        AVG(skor) OVER (ORDER BY DATE(waktu_kirim) ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) as cumulative_avg
+       FROM quiz_attempts
+       WHERE id_user = ? AND status = 'graded' AND waktu_kirim >= ?
+       GROUP BY DATE(waktu_kirim)
+       ORDER BY date ASC`,
+      [userId, startDate.toISOString().split('T')[0]]
+    );
+
+    res.json({
+      success: true,
+      message: 'Progress user berhasil diambil',
+      data: {
+        period,
+        progress_by_date: progress,
+        cumulative_stats: cumulative
+      }
+    });
+  } catch (error) {
+    console.error('Get user progress error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat mengambil progress user',
       data: null
     });
   }

@@ -208,7 +208,7 @@ export default function HistoryPage() {
             Anda belum pernah menyelesaikan kuis. Mulai sekarang!
           </p>
           <button
-            onClick={() => navigate('/dashboard/quizzes')}
+            onClick={() => navigate('/quizzes')}
             className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-semibold"
           >
             Jelajahi Kuis

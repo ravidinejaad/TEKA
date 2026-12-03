@@ -1,21 +1,28 @@
 import express from 'express';
-import {
-  getUserNotifications,
-  getUnreadCount_,
-  markAsRead,
-  markAllAsRead,
-  deleteNotification
-} from '../controllers/notificationController.js';
+import notificationController from '../controllers/notificationController.js';
 import { verifyToken } from '../middleware/auth.js';
-import { idValidation, paginationValidation } from '../middleware/validation.js';
 
 const router = express.Router();
 
-// Protected routes
-router.get('/', verifyToken, paginationValidation, getUserNotifications);
-router.get('/unread-count', verifyToken, getUnreadCount_);
-router.put('/:id/read', verifyToken, idValidation, markAsRead);
-router.put('/read-all', verifyToken, markAllAsRead);
-router.delete('/:id', verifyToken, idValidation, deleteNotification);
+// All notification routes require authentication
+router.use(verifyToken);
+
+// Get user's notifications
+router.get('/', notificationController.getNotifications);
+
+// Get unread count
+router.get('/unread-count', notificationController.getUnreadCount);
+
+// Mark notification as read
+router.put('/:id/read', notificationController.markAsRead);
+
+// Mark all as read
+router.put('/read-all', notificationController.markAllAsRead);
+
+// Delete notification
+router.delete('/:id', notificationController.deleteNotification);
+
+// Delete all read notifications
+router.delete('/read/all', notificationController.deleteAllRead);
 
 export default router;

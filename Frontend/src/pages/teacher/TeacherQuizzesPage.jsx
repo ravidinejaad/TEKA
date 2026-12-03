@@ -1,343 +1,492 @@
 import React, { useState } from 'react';
-import {
-  BookOpen,
-  Plus,
-  Search,
-  Filter,
-  Edit2,
-  Trash2,
-  Copy,
-  Eye,
-  BarChart3,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  Calendar,
-} from 'lucide-react';
+import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock } from 'lucide-react';
+import { useApi } from '../../hooks/useApi';
+import { teacherAPI, quizAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
+import Modal from '../../components/ui/Modal';
+import Badge from '../../components/ui/Badge';
+import { toast } from '../../components/ui/Toast';
 
 export default function TeacherQuizzesPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [filterCategory, setFilterCategory] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedQuiz, setSelectedQuiz] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Mock data - akan diganti dengan API call
-  const quizzes = [
-    {
-      id_kuis: 1,
-      judul_kuis: 'Matematika Kelas 10 - Trigonometri',
-      deskripsi: 'Quiz tentang dasar-dasar trigonometri',
-      id_kategori: 1,
-      kategori: 'Matematika',
-      durasi: 45,
-      jumlah_soal: 20,
-      attempts: 24,
-      avg_score: 82,
-      status: 'active',
-      created_at: '2024-02-15',
-    },
-    {
-      id_kuis: 2,
-      judul_kuis: 'Bahasa Inggris - Grammar Quiz',
-      deskripsi: 'Test your grammar knowledge',
-      id_kategori: 2,
-      kategori: 'Bahasa Inggris',
-      durasi: 30,
-      jumlah_soal: 15,
-      attempts: 18,
-      avg_score: 75,
-      status: 'active',
-      created_at: '2024-02-10',
-    },
-    {
-      id_kuis: 3,
-      judul_kuis: 'IPA - Sistem Pencernaan',
-      deskripsi: 'Quiz tentang sistem pencernaan manusia',
-      id_kategori: 3,
-      kategori: 'IPA',
-      durasi: 40,
-      jumlah_soal: 25,
-      attempts: 31,
-      avg_score: 88,
-      status: 'completed',
-      created_at: '2024-02-05',
-    },
-    {
-      id_kuis: 4,
-      judul_kuis: 'Sejarah Indonesia - Kemerdekaan',
-      deskripsi: 'Perjuangan kemerdekaan Indonesia',
-      id_kategori: 4,
-      kategori: 'Sejarah',
-      durasi: 35,
-      jumlah_soal: 18,
-      attempts: 0,
-      avg_score: 0,
-      status: 'draft',
-      created_at: '2024-03-01',
-    },
-  ];
-
-  const categories = [
-    { id: 1, name: 'Matematika' },
-    { id: 2, name: 'Bahasa Inggris' },
-    { id: 3, name: 'IPA' },
-    { id: 4, name: 'Sejarah' },
-  ];
-
-  const filteredQuizzes = quizzes.filter((quiz) => {
-    const matchSearch = quiz.judul_kuis.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchStatus = filterStatus === 'all' || quiz.status === filterStatus;
-    const matchCategory =
-      filterCategory === 'all' || quiz.id_kategori === parseInt(filterCategory);
-    return matchSearch && matchStatus && matchCategory;
+  const [formData, setFormData] = useState({
+    judul: '',
+    deskripsi: '',
+    id_kelas: '',
+    durasi_menit: 60,
+    waktu_mulai: '',
+    waktu_selesai: '',
+    bisa_coba_ulang: false,
+    tampilkan_jawaban: false,
+    tampilkan_pembahasan: false,
+    memerlukan_kode: false,
+    kode_akses: '',
+    acak_soal: false,
+    acak_opsi: false,
   });
 
+  // FIX: Use teacherAPI instead of classAPI for getting teacher's quizzes
+  const { data: quizzesData, loading, error, refetch } = useApi(
+    () => teacherAPI.getQuizzes({ search: searchTerm }),
+    [searchTerm]
+  );
+
+  // Get teacher's classes for dropdown
+  const { data: classesData } = useApi(() => teacherAPI.getClasses(), []);
+
+  // Parse data with multiple fallbacks
+  const quizzes = Array.isArray(quizzesData)
+    ? quizzesData
+    : Array.isArray(quizzesData?.data)
+      ? quizzesData.data
+      : [];
+
+  const classes = Array.isArray(classesData)
+    ? classesData
+    : Array.isArray(classesData?.data)
+      ? classesData.data
+      : [];
+
+  const filteredQuizzes = quizzes.filter(quiz => {
+    const title = quiz.judul || quiz.title || '';
+    return title.toLowerCase().includes(searchTerm.toLowerCase());
+  });
+
+  const handleOpenCreateModal = () => {
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const nextWeek = new Date(now);
+    nextWeek.setDate(nextWeek.getDate() + 7);
+
+    setFormData({
+      judul: '',
+      deskripsi: '',
+      id_kelas: classes[0]?.id_kelas || '',
+      durasi_menit: 60,
+      waktu_mulai: tomorrow.toISOString().slice(0, 16),
+      waktu_selesai: nextWeek.toISOString().slice(0, 16),
+      bisa_coba_ulang: false,
+      tampilkan_jawaban: false,
+      tampilkan_pembahasan: false,
+      memerlukan_kode: false,
+      kode_akses: '',
+      acak_soal: false,
+      acak_opsi: false,
+    });
+    setShowCreateModal(true);
+  };
+
+  const handleOpenEditModal = (quiz) => {
+    setSelectedQuiz(quiz);
+    setFormData({
+      judul: quiz.judul || '',
+      deskripsi: quiz.deskripsi || '',
+      id_kelas: quiz.id_kelas || '',
+      durasi_menit: quiz.durasi_menit || 60,
+      waktu_mulai: quiz.waktu_mulai ? new Date(quiz.waktu_mulai).toISOString().slice(0, 16) : '',
+      waktu_selesai: quiz.waktu_selesai ? new Date(quiz.waktu_selesai).toISOString().slice(0, 16) : '',
+      bisa_coba_ulang: quiz.bisa_coba_ulang || false,
+      tampilkan_jawaban: quiz.tampilkan_jawaban || false,
+      tampilkan_pembahasan: quiz.tampilkan_pembahasan || false,
+      memerlukan_kode: quiz.memerlukan_kode || false,
+      kode_akses: quiz.kode_akses || '',
+      acak_soal: quiz.acak_soal || false,
+      acak_opsi: quiz.acak_opsi || false,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleCreateQuiz = async (e) => {
+    e.preventDefault();
+    if (!formData.judul.trim()) {
+      toast.error('Judul kuis wajib diisi');
+      return;
+    }
+    if (!formData.id_kelas) {
+      toast.error('Pilih kelas terlebih dahulu');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Use teacherAPI for creating quiz
+      await teacherAPI.createQuiz(formData);
+      toast.success('Kuis berhasil dibuat!');
+      setShowCreateModal(false);
+      refetch();
+    } catch (error) {
+      console.error('Create quiz error:', error);
+      toast.error(error.message || 'Gagal membuat kuis');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateQuiz = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await quizAPI.update(selectedQuiz.id || selectedQuiz.id_kuis, formData);
+      toast.success('Kuis berhasil diupdate');
+      setShowEditModal(false);
+      setSelectedQuiz(null);
+      refetch();
+    } catch (error) {
+      console.error('Update quiz error:', error);
+      toast.error(error.message || 'Gagal mengupdate kuis');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteQuiz = async (quiz) => {
+    if (!window.confirm(`Yakin ingin menghapus kuis "${quiz.judul || quiz.title}"?`)) {
+      return;
+    }
+
+    try {
+      // Use teacherAPI for deleting quiz
+      await teacherAPI.deleteQuiz(quiz.id || quiz.id_kuis);
+      toast.success('Kuis berhasil dihapus');
+      refetch();
+    } catch (error) {
+      console.error('Delete quiz error:', error);
+      toast.error(error.message || 'Gagal menghapus kuis');
+    }
+  };
+
+  const handlePublishQuiz = async (quiz) => {
+    try {
+      await quizAPI.publish(quiz.id || quiz.id_kuis);
+      toast.success('Kuis berhasil dipublish!');
+      refetch();
+    } catch (error) {
+      console.error('Publish quiz error:', error);
+      toast.error(error.message || 'Gagal mempublish kuis');
+    }
+  };
+
+  const handleCloseQuiz = async (quiz) => {
+    if (!window.confirm(`Yakin ingin menutup kuis "${quiz.judul || quiz.title}"?`)) {
+      return;
+    }
+
+    try {
+      await quizAPI.close(quiz.id || quiz.id_kuis);
+      toast.success('Kuis berhasil ditutup');
+      refetch();
+    } catch (error) {
+      console.error('Close quiz error:', error);
+      toast.error(error.message || 'Gagal menutup kuis');
+    }
+  };
+
+  if (loading) {
+    return <div className="p-8 text-center">Memuat kuis...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-8 text-center">
+        <div className="text-red-600 mb-4">Error: {error.message || 'Gagal memuat data kuis'}</div>
+        <Button onClick={refetch}>Coba Lagi</Button>
+      </div>
+    );
+  }
+
   const getStatusBadge = (status) => {
-    const styles = {
-      active: {
-        bg: 'bg-green-100 dark:bg-green-900/30',
-        text: 'text-green-700 dark:text-green-300',
-        label: 'Aktif',
-      },
-      draft: {
-        bg: 'bg-gray-100 dark:bg-gray-800',
-        text: 'text-gray-700 dark:text-gray-300',
-        label: 'Draft',
-      },
-      completed: {
-        bg: 'bg-blue-100 dark:bg-blue-900/30',
-        text: 'text-blue-700 dark:text-blue-300',
-        label: 'Selesai',
-      },
+    const badges = {
+      draft: { variant: 'secondary', label: 'Draft' },
+      published: { variant: 'success', label: 'Published' },
+      closed: { variant: 'danger', label: 'Closed' },
     };
-    return styles[status] || styles.draft;
+    return badges[status] || badges.draft;
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Kelola Kuis</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Buat, edit, dan kelola kuis untuk siswa Anda
-          </p>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <BookOpen className="w-7 h-7 text-purple-600" />
+            Kuis Saya
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">Kelola semua kuis yang Anda buat</p>
         </div>
-        <Button variant="primary" icon={Plus} className="w-full sm:w-auto">
+        <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
           Buat Kuis Baru
         </Button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-900/20">
-              <BookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Kuis</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">{quizzes.length}</p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-green-50 dark:bg-green-900/20">
-              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Kuis Aktif</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {quizzes.filter((q) => q.status === 'active').length}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20">
-              <BarChart3 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Attempts</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {quizzes.reduce((sum, q) => sum + q.attempts, 0)}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-lg bg-orange-50 dark:bg-orange-900/20">
-              <AlertCircle className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Draft</p>
-          </div>
-          <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-            {quizzes.filter((q) => q.status === 'draft').length}
-          </p>
-        </div>
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Cari kuis..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+        />
       </div>
 
-      {/* Filters & Search */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-        <div className="flex flex-col md:flex-row gap-4">
-          {/* Search */}
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Cari judul kuis..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            />
-          </div>
+      {/* Quizzes List */}
+      {filteredQuizzes.length > 0 ? (
+        <div className="grid gap-4">
+          {filteredQuizzes.map((quiz) => {
+            const statusBadge = getStatusBadge(quiz.status);
+            return (
+              <div key={quiz.id_kuis} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant={statusBadge.variant} size="sm">{statusBadge.label}</Badge>
+                      <span className="text-sm text-slate-500">{quiz.nama_kelas}</span>
+                    </div>
+                    <h3 className="font-bold text-slate-900 text-lg mb-1">{quiz.judul}</h3>
+                    <p className="text-sm text-slate-600 mb-3">{quiz.deskripsi || 'Tidak ada deskripsi'}</p>
+                    
+                    <div className="flex flex-wrap gap-4 text-xs text-slate-500">
+                      <span>⏱️ {quiz.durasi_menit} menit</span>
+                      <span>📝 {quiz.questionCount || 0} soal</span>
+                      <span>👥 {quiz.attemptCount || 0} percobaan</span>
+                      {quiz.memerlukan_kode && <span className="text-amber-600">🔒 Kode Akses</span>}
+                    </div>
+                  </div>
 
-          {/* Status Filter */}
-          <div className="flex items-center gap-2">
-            <Filter className="w-5 h-5 text-gray-400" />
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="all">Semua Status</option>
-              <option value="active">Aktif</option>
-              <option value="draft">Draft</option>
-              <option value="completed">Selesai</option>
-            </select>
-          </div>
-
-          {/* Category Filter */}
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
-          >
-            <option value="all">Semua Kategori</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+                  <div className="flex flex-col gap-2">
+                    {quiz.status === 'draft' && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={CheckCircle}
+                        onClick={() => handlePublishQuiz(quiz)}
+                      >
+                        Publish
+                      </Button>
+                    )}
+                    {quiz.status === 'published' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        icon={Lock}
+                        onClick={() => handleCloseQuiz(quiz)}
+                      >
+                        Tutup
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={Edit2}
+                      onClick={() => handleOpenEditModal(quiz)}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={Trash2}
+                      onClick={() => handleDeleteQuiz(quiz)}
+                      className="text-red-600 hover:bg-red-50"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
-
-      {/* Quizzes Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {filteredQuizzes.map((quiz) => {
-          const statusBadge = getStatusBadge(quiz.status);
-          return (
-            <div
-              key={quiz.id_kuis}
-              className="bg-white dark:bg-gray-900 rounded-xl border-2 border-gray-200 dark:border-gray-800 p-6 hover:shadow-lg hover:border-purple-300 dark:hover:border-purple-700 transition-all"
-            >
-              {/* Header */}
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span
-                      className={`inline-block px-2 py-1 rounded-md text-xs font-semibold ${statusBadge.bg} ${statusBadge.text}`}
-                    >
-                      {statusBadge.label}
-                    </span>
-                    <span className="inline-block px-2 py-1 rounded-md text-xs font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-                      {quiz.kategori}
-                    </span>
-                  </div>
-                  <h3 className="font-bold text-lg text-gray-900 dark:text-gray-100 mb-1">
-                    {quiz.judul_kuis}
-                  </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
-                    {quiz.deskripsi}
-                  </p>
-                </div>
-              </div>
-
-              {/* Quiz Info */}
-              <div className="grid grid-cols-3 gap-3 mb-4">
-                <div className="flex items-center gap-2 text-sm">
-                  <Clock className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-600 dark:text-gray-400">{quiz.durasi} menit</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <BookOpen className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-600 dark:text-gray-400">{quiz.jumlah_soal} soal</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="w-4 h-4 text-gray-400" />
-                  <span className="text-gray-600 dark:text-gray-400">
-                    {new Date(quiz.created_at).toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'short',
-                    })}
-                  </span>
-                </div>
-              </div>
-
-              {/* Stats */}
-              {quiz.attempts > 0 ? (
-                <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Attempts</p>
-                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                      {quiz.attempts}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Avg Score</p>
-                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                      {quiz.avg_score}%
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="mb-4 p-3 rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800">
-                  <p className="text-sm text-orange-700 dark:text-orange-300 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4" />
-                    Belum ada siswa yang mengerjakan
-                  </p>
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex items-center gap-2 pt-4 border-t border-gray-200 dark:border-gray-800">
-                <Button variant="outline" size="sm" icon={Eye} className="flex-1">
-                  Preview
-                </Button>
-                <Button variant="outline" size="sm" icon={BarChart3} className="flex-1">
-                  Hasil
-                </Button>
-                <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors">
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors">
-                  <Copy className="w-4 h-4" />
-                </button>
-                <button className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 transition-colors">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Empty State */}
-      {filteredQuizzes.length === 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-12 text-center">
-          <BookOpen className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-            Belum ada kuis
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            Mulai buat kuis pertama Anda untuk siswa
-          </p>
-          <Button variant="primary" icon={Plus}>
-            Buat Kuis Baru
+      ) : (
+        <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
+          <BookOpen className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-slate-900 mb-2">Belum Ada Kuis</h3>
+          <p className="text-sm text-slate-500 mb-6">Buat kuis pertama Anda untuk memulai</p>
+          <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
+            Buat Kuis
           </Button>
         </div>
       )}
+
+      {/* Create/Edit Modal */}
+      <Modal
+        isOpen={showCreateModal || showEditModal}
+        onClose={() => {
+          setShowCreateModal(false);
+          setShowEditModal(false);
+          setSelectedQuiz(null);
+        }}
+        title={selectedQuiz ? 'Edit Kuis' : 'Buat Kuis Baru'}
+        size="xl"
+      >
+        <form onSubmit={selectedQuiz ? handleUpdateQuiz : handleCreateQuiz} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Judul Kuis *</label>
+              <input
+                type="text"
+                value={formData.judul}
+                onChange={(e) => setFormData({ ...formData, judul: e.target.value })}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                required
+              />
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi</label>
+              <textarea
+                value={formData.deskripsi}
+                onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+                rows={2}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Kelas *</label>
+              <select
+                value={formData.id_kelas}
+                onChange={(e) => setFormData({ ...formData, id_kelas: e.target.value })}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                required
+              >
+                <option value="">Pilih Kelas</option>
+                {classes.map((cls) => (
+                  <option key={cls.id_kelas} value={cls.id_kelas}>
+                    {cls.nama_kelas}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Durasi (menit)</label>
+              <input
+                type="number"
+                value={formData.durasi_menit}
+                onChange={(e) => setFormData({ ...formData, durasi_menit: parseInt(e.target.value) })}
+                min="1"
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Waktu Mulai</label>
+              <input
+                type="datetime-local"
+                value={formData.waktu_mulai}
+                onChange={(e) => setFormData({ ...formData, waktu_mulai: e.target.value })}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Waktu Selesai</label>
+              <input
+                type="datetime-local"
+                value={formData.waktu_selesai}
+                onChange={(e) => setFormData({ ...formData, waktu_selesai: e.target.value })}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+          </div>
+
+          {/* Settings */}
+          <div className="border-t pt-4">
+            <h4 className="font-semibold text-slate-900 mb-3">Pengaturan Kuis</h4>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.bisa_coba_ulang}
+                  onChange={(e) => setFormData({ ...formData, bisa_coba_ulang: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm">Siswa bisa mengulang kuis</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.tampilkan_jawaban}
+                  onChange={(e) => setFormData({ ...formData, tampilkan_jawaban: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm">Tampilkan jawaban benar</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.tampilkan_pembahasan}
+                  onChange={(e) => setFormData({ ...formData, tampilkan_pembahasan: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm">Tampilkan pembahasan</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.acak_soal}
+                  onChange={(e) => setFormData({ ...formData, acak_soal: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm">Acak urutan soal</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.acak_opsi}
+                  onChange={(e) => setFormData({ ...formData, acak_opsi: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm">Acak opsi jawaban</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Access Code */}
+          <div className="border-t pt-4">
+            <label className="flex items-center gap-2 mb-3">
+              <input
+                type="checkbox"
+                checked={formData.memerlukan_kode}
+                onChange={(e) => setFormData({ ...formData, memerlukan_kode: e.target.checked })}
+                className="w-4 h-4 text-purple-600"
+              />
+              <span className="text-sm font-semibold">Memerlukan Kode Akses</span>
+            </label>
+            {formData.memerlukan_kode && (
+              <input
+                type="text"
+                value={formData.kode_akses}
+                onChange={(e) => setFormData({ ...formData, kode_akses: e.target.value.toUpperCase() })}
+                placeholder="Kode Akses (opsional, auto-generate jika kosong)"
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 uppercase"
+                maxLength={10}
+              />
+            )}
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCreateModal(false);
+                setShowEditModal(false);
+              }}
+              className="flex-1"
+            >
+              Batal
+            </Button>
+            <Button variant="primary" type="submit" disabled={submitting} className="flex-1">
+              {submitting ? 'Menyimpan...' : selectedQuiz ? 'Update' : 'Buat Kuis'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

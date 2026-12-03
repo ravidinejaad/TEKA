@@ -1,4 +1,6 @@
 import { query, queryOne, transaction } from '../database/connection.js';
+import { generateRandomCode } from '../utils/stringUtils.js';
+import { notifyQuizPublished } from '../utils/notificationHelper.js';
 
 // Create quiz (teacher only)
 export async function createQuiz(req, res) {
@@ -14,6 +16,10 @@ export async function createQuiz(req, res) {
       bisa_coba_ulang,
       tampilkan_jawaban,
       tampilkan_pembahasan,
+      memerlukan_kode,
+      kode_akses,
+      acak_soal,
+      acak_opsi,
       questions
     } = req.body;
 
@@ -47,8 +53,8 @@ export async function createQuiz(req, res) {
     const quizId = await transaction(async (connection) => {
       const [insertResult] = await connection.execute(
         `INSERT INTO quizzes 
-         (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id_kelas,
           judul,
@@ -58,7 +64,11 @@ export async function createQuiz(req, res) {
           waktu_selesai,
           bisa_coba_ulang || false,
           tampilkan_jawaban || false,
-          tampilkan_pembahasan || false
+          tampilkan_pembahasan || false,
+          memerlukan_kode || false,
+          memerlukan_kode ? (kode_akses || generateRandomCode(6).toUpperCase()) : null,
+          acak_soal || false,
+          acak_opsi || false
         ]
       );
 
@@ -101,7 +111,7 @@ async function getQuizWithQuestions(quizId) {
   const quiz = await queryOne(
     `SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, 
             waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, 
-            created_at FROM quizzes WHERE id_kuis = ?`,
+            memerlukan_kode, kode_akses, acak_soal, acak_opsi, created_at FROM quizzes WHERE id_kuis = ?`,
     [quizId]
   );
 
@@ -232,7 +242,7 @@ export async function getQuizDetail(req, res) {
     const userId = req.user.id_user;
 
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi FROM quizzes WHERE id_kuis = ?',
       [id]
     );
 
@@ -338,7 +348,7 @@ export async function updateQuiz(req, res) {
   try {
     const { id } = req.params;
     const teacherId = req.user.id_user;
-    const { judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, questions } = req.body;
+    const { judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi, questions } = req.body;
 
     // Check ownership
     const quiz = await queryOne(
@@ -403,6 +413,14 @@ export async function updateQuiz(req, res) {
       if (tampilkan_pembahasan !== undefined) {
         updates.push('tampilkan_pembahasan = ?');
         values.push(tampilkan_pembahasan);
+      }
+      if (memerlukan_kode !== undefined) {
+        updates.push('memerlukan_kode = ?');
+        values.push(memerlukan_kode);
+      }
+      if (kode_akses !== undefined) {
+        updates.push('kode_akses = ?');
+        values.push(kode_akses || null);
       }
 
       if (updates.length > 0) {
@@ -538,6 +556,9 @@ export async function publishQuiz(req, res) {
 
     // Update status
     await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', ['published', id]);
+
+    // Send notifications to all students in the class
+    await notifyQuizPublished(id);
 
     res.json({
       success: true,

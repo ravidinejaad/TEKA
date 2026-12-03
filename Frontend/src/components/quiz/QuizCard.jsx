@@ -12,7 +12,7 @@ export default function QuizCard({ quiz, onStart, onView }) {
     if (onView) {
       onView(quiz.id_kuis);
     } else {
-      navigate(`/dashboard/quizzes/${quiz.id_kuis}`);
+      navigate(`/quizzes/${quiz.id_kuis}`);
     }
   };
 
@@ -76,7 +76,7 @@ export default function QuizCard({ quiz, onStart, onView }) {
               if (onStart) {
                 onStart(quiz.id_kuis);
               } else {
-                navigate(`/dashboard/quizzes/${quiz.id_kuis}`);
+                navigate(`/quizzes/${quiz.id_kuis}`);
               }
             }}
           >
