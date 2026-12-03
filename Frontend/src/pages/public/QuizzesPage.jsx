@@ -5,7 +5,8 @@ import { classAPI } from '../../utils/api';
 import QuizCard from '../../components/quiz/QuizCard';
 import Button from '../../components/ui/Button';
 import Loader from '../../components/ui/Loader';
-import { BookOpen, Search, Filter } from 'lucide-react';
+import Badge from '../../components/ui/Badge';
+import { BookOpen, Search, Filter, GraduationCap, Clock } from 'lucide-react';
 
 export default function QuizzesPage() {
   const { user } = useAuth();
@@ -33,11 +34,12 @@ export default function QuizzesPage() {
     }
   };
 
-  // Extract all published quizzes from classes
+  // Extract only published quizzes from enrolled classes
   const allQuizzes = [];
   classes.forEach((cls) => {
     if (cls.quizzes && Array.isArray(cls.quizzes)) {
       cls.quizzes.forEach((quiz) => {
+        // Only show published quizzes (students can't see drafts)
         if (quiz.status === 'published') {
           allQuizzes.push({
             ...quiz,
@@ -51,17 +53,24 @@ export default function QuizzesPage() {
 
   // Filter quizzes
   const filteredQuizzes = allQuizzes.filter((quiz) => {
+    // Search filter
     const matchSearch = !search || 
       quiz.judul?.toLowerCase().includes(search.toLowerCase()) ||
       quiz.nama_kelas?.toLowerCase().includes(search.toLowerCase());
     
+    // Class filter
     const matchClass = selectedClass === 'all' || String(quiz.id_kelas) === String(selectedClass);
     
+    // No need for type filter anymore since we only show published
     return matchSearch && matchClass;
   });
 
+  // Count stats (only published quizzes)
+  const totalQuizzes = allQuizzes.length;
+  const publishedQuizzes = allQuizzes.length; // All are published now
+
   if (loading) {
-    return <div className="flex items-center justify-center py-12"><Loader text="Memuat katalog kuis..." /></div>;
+    return <div className="flex items-center justify-center py-12"><Loader text="Memuat daftar kuis..." /></div>;
   }
 
   return (
@@ -69,15 +78,54 @@ export default function QuizzesPage() {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900 mb-2">
-          Jelajah Kuis
+          Jelajahi Kuis
         </h1>
         <p className="text-slate-600">
-          Jelajahi kuis yang tersedia dari kelas yang kamu ikuti
+          Kuis yang tersedia dari kelas yang kamu ikuti
         </p>
       </div>
 
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center">
+              <BookOpen className="w-6 h-6 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">{totalQuizzes}</p>
+              <p className="text-sm text-slate-600">Total Kuis</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center">
+              <Clock className="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">{publishedQuizzes}</p>
+              <p className="text-sm text-slate-600">Kuis Tersedia</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+              <GraduationCap className="w-6 h-6 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">{classes.length}</p>
+              <p className="text-sm text-slate-600">Kelas Diikuti</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
@@ -114,7 +162,7 @@ export default function QuizzesPage() {
       {filteredQuizzes.length > 0 ? (
         <>
           <div className="text-sm text-slate-600">
-            Ditemukan {filteredQuizzes.length} kuis
+            Ditemukan <span className="font-bold text-slate-900">{filteredQuizzes.length}</span> kuis
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredQuizzes.map((quiz) => (
@@ -131,7 +179,7 @@ export default function QuizzesPage() {
           <p className="text-sm text-slate-500 max-w-md mx-auto mb-6">
             {search || selectedClass !== 'all' 
               ? 'Coba ubah filter pencarian atau pilih kelas lain.'
-              : 'Belum ada kuis yang dipublikasikan. Hubungi guru kelas untuk informasi lebih lanjut.'}
+              : 'Belum ada kuis aktif saat ini dari kelas yang kamu ikuti. Hubungi guru untuk informasi lebih lanjut.'}
           </p>
           {(search || selectedClass !== 'all') && (
             <Button

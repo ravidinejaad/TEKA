@@ -89,18 +89,13 @@ export default function Sidebar({ onCloseMobile }) {
       },
       {
         to: '/quizzes',
-        label: 'Jelajah Kuis',
+        label: 'Jelajahi Kuis',
         icon: BookOpen,
       },
       {
         to: '/dashboard/classes',
         label: 'Kelas Saya',
         icon: GraduationCap,
-      },
-      {
-        to: '/dashboard/quizzes',
-        label: 'Kuis Terdaftar',
-        icon: FolderTree,
       },
       {
         to: '/dashboard/history',

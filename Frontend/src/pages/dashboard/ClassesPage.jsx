@@ -146,7 +146,7 @@ export default function ClassesPage() {
             <Card
               key={cls.id_kelas}
               hover
-              onClick={() => navigate(`/dashboard/my-quizzes?classId=${cls.id_kelas}`)}
+              onClick={() => navigate(`/dashboard/class-detail?classId=${cls.id_kelas}`)}
               className="p-6 flex flex-col justify-between group"
             >
               <div>

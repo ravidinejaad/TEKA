@@ -24,7 +24,7 @@ import QuizDetailPage from './pages/public/QuizDetailPage';
 // Student Dashboard Pages
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ClassesPage from './pages/dashboard/ClassesPage';
-import MyQuizzesPage from './pages/dashboard/MyQuizzesPage';
+import ClassDetailPage from './pages/dashboard/ClassDetailPage';
 import HistoryPage from './pages/dashboard/HistoryPage';
 import ProfilePage from './pages/dashboard/ProfilePage';
 
@@ -118,7 +118,7 @@ export default function App() {
             >
               <Route index element={<DashboardPage />} />
               <Route path="classes" element={<ClassesPage />} />
-              <Route path="quizzes" element={<MyQuizzesPage />} />
+              <Route path="class-detail" element={<ClassDetailPage />} />
               <Route path="history" element={<HistoryPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
