@@ -19,7 +19,7 @@ export async function startQuizAttempt(req, res) {
 
     // Get quiz details
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses, acak_soal, acak_opsi FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang FROM quizzes WHERE id_kuis = ?',
       [id_kuis]
     );
 
@@ -38,25 +38,6 @@ export async function startQuizAttempt(req, res) {
         message: 'Kuis belum dipublikasikan atau sudah ditutup',
         data: null
       });
-    }
-
-    // Check access code if required
-    if (quiz.memerlukan_kode) {
-      if (!kode_akses) {
-        return res.status(400).json({
-          success: false,
-          message: 'Kode akses diperlukan untuk mengikuti kuis ini',
-          data: null
-        });
-      }
-
-      if (kode_akses.toUpperCase() !== quiz.kode_akses) {
-        return res.status(403).json({
-          success: false,
-          message: 'Kode akses salah',
-          data: null
-        });
-      }
     }
 
     // Check if student is member of class
@@ -101,11 +82,39 @@ export async function startQuizAttempt(req, res) {
     );
 
     if (existingAttempt) {
+      // Return existing attempt BUT also fetch questions
+      const questions = await query(
+        `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal
+         FROM quiz_questions qq
+         JOIN questions q ON qq.id_soal = q.id_soal
+         WHERE qq.id_kuis = ?
+         ORDER BY qq.urutan`,
+        [id_kuis]
+      );
+
+      const questionsWithOptions = [];
+      for (const q of questions) {
+        if (q.jenis_soal === 'pilihan_ganda') {
+          const options = await query(
+            'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
+            [q.id_soal]
+          );
+          questionsWithOptions.push({ ...q, options: options || [] });
+        } else {
+          questionsWithOptions.push({ ...q, options: [] });
+        }
+      }
+
       return res.status(200).json({
         success: true,
         message: 'Melanjutkan percobaan sebelumnya',
         data: {
-          id_percobaan: existingAttempt.id_percobaan
+          id_percobaan: existingAttempt.id_percobaan,
+          waktu_mulai: null,
+          waktu_batas: null,
+          durasi_menit: quiz.durasi_menit,
+          jumlah_soal: questions.length,
+          questions: questionsWithOptions
         }
       });
     }
@@ -138,7 +147,7 @@ export async function startQuizAttempt(req, res) {
 
     // Get quiz questions
     const questions = await query(
-      `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal, q.kunci_jawaban
+      `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal
        FROM quiz_questions qq
        JOIN questions q ON qq.id_soal = q.id_soal
        WHERE qq.id_kuis = ?
@@ -146,42 +155,19 @@ export async function startQuizAttempt(req, res) {
       [id_kuis]
     );
 
-    // Randomize questions if enabled
-    let orderedQuestions = [...questions];
-    if (quiz.acak_soal) {
-      orderedQuestions = shuffleArray(questions);
-    }
-
     // Get options for multiple choice questions
-    const questionsWithOptions = await Promise.all(
-      orderedQuestions.map(async (q) => {
-        if (q.jenis_soal === 'pilihan_ganda') {
-          let options = await query(
-            'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
-            [q.id_soal]
-          );
-          
-          // Randomize options if enabled
-          if (quiz.acak_opsi) {
-            options = shuffleArray(options);
-            // Re-label shuffled options (A, B, C, D)
-            options = options.map((opt, idx) => ({
-              ...opt,
-              label_opsi: String.fromCharCode(65 + idx)
-            }));
-          }
-          
-          return { ...q, options };
-        }
-        return { ...q, options: [] };
-      })
-    );
-
-    // Remove answer keys from response (student shouldn't see them yet)
-    const questionsForStudent = questionsWithOptions.map(q => {
-      const { kunci_jawaban, ...rest } = q;
-      return rest;
-    });
+    const questionsWithOptions = [];
+    for (const q of questions) {
+      if (q.jenis_soal === 'pilihan_ganda') {
+        const options = await query(
+          'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
+          [q.id_soal]
+        );
+        questionsWithOptions.push({ ...q, options: options || [] });
+      } else {
+        questionsWithOptions.push({ ...q, options: [] });
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -192,7 +178,7 @@ export async function startQuizAttempt(req, res) {
         waktu_batas: waktuBatas,
         durasi_menit: quiz.durasi_menit,
         jumlah_soal: questions.length,
-        questions: questionsForStudent
+        questions: questionsWithOptions
       }
     });
   } catch (error) {

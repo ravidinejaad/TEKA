@@ -17,6 +17,7 @@ import {
   HelpCircle,
   Flag,
   Grid,
+  LogOut,
 } from 'lucide-react';
 
 export default function QuizPlayPage() {
@@ -44,16 +45,90 @@ export default function QuizPlayPage() {
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [paletteModalOpen, setPaletteModalOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [focusWarningCount, setFocusWarningCount] = useState(0);
+  const focusWarningCountRef = React.useRef(0);
 
   // Load attempt data on mount if not already in context
   useEffect(() => {
-    if (!attempt || String(attempt.id_percobaan) !== String(attemptId)) {
-      loadAttempt(attemptId).catch((err) => {
-        toast.error('Gagal memuat sesi kuis atau sesi sudah kedaluwarsa.');
-        navigate('/dashboard/my-quizzes');
-      });
+    if (!loaded && attemptId) {
+      if (!attempt || String(attempt.id_percobaan) !== String(attemptId)) {
+        loadAttempt(attemptId)
+          .then(() => setLoaded(true))
+          .catch((err) => {
+            toast.error('Gagal memuat sesi kuis atau sesi sudah kedaluwarsa.');
+            navigate('/dashboard/my-quizzes');
+            setLoaded(true);
+          });
+      } else {
+        setLoaded(true);
+      }
     }
   }, [attemptId]);
+
+  // Enter fullscreen on mount
+  useEffect(() => {
+    const enterFullscreen = async () => {
+      try {
+        const element = document.documentElement;
+        if (element.requestFullscreen) {
+          await element.requestFullscreen();
+        } else if (element.webkitRequestFullscreen) {
+          await element.webkitRequestFullscreen();
+        } else if (element.msRequestFullscreen) {
+          await element.msRequestFullscreen();
+        }
+      } catch (err) {
+        console.warn('Fullscreen request failed:', err);
+      }
+    };
+
+    if (loaded && questions.length > 0) {
+      // Delay fullscreen to let content render first
+      setTimeout(() => {
+        enterFullscreen();
+      }, 500);
+    }
+  }, [loaded, questions]);
+
+  // Detect when user switches away from quiz tab
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && loaded && questions.length > 0) {
+        // User switched away from tab
+        focusWarningCountRef.current += 1;
+        setFocusWarningCount(focusWarningCountRef.current);
+
+        if (focusWarningCountRef.current === 1) {
+          // 1st violation - warn
+          toast.warning(`⚠️ Jangan keluar tab saat ujian! (Peringatan 1/3)`);
+        } else if (focusWarningCountRef.current === 2) {
+          // 2nd violation - final warning
+          toast.error(`⚠️ FINAL WARNING! (Peringatan 2/3) - Keluar lagi = Ujian langsung submit dengan nilai 0!`);
+        } else if (focusWarningCountRef.current >= 3) {
+          // 3rd violation - auto submit with 0 score
+          toast.error('❌ Ujian ditutup: Semua jawaban dikosongkan dan nilai = 0!');
+          
+          // Auto submit immediately with empty answers
+          setTimeout(async () => {
+            try {
+              await submitQuiz();
+              navigate(`/quiz/result/${attemptId}`, { replace: true });
+            } catch (err) {
+              console.error('Error submitting quiz:', err);
+              navigate('/dashboard/my-quizzes');
+            }
+          }, 1000);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [loaded, questions, navigate, submitQuiz, attemptId]);
 
   // Prevent accidental exit / reload
   useEffect(() => {
@@ -82,8 +157,24 @@ export default function QuizPlayPage() {
     }
   };
 
-  if (loading || !attempt) {
+  const handleExitQuiz = () => {
+    // Save and exit
+    navigate('/dashboard/my-quizzes');
+  };
+
+  if (loading || !questions || questions.length === 0) {
     return <Loader fullScreen text="Menyiapkan lembar soal kuis..." />;
+  }
+
+  if (!attempt) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <p className="text-slate-600 mb-4">Sesi kuis tidak ditemukan</p>
+          <Button onClick={() => navigate('/quizzes')}>Kembali ke Katalog</Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -108,6 +199,14 @@ export default function QuizPlayPage() {
               <Grid className="w-4 h-4" />
             </button>
             <Timer timeLeft={timeLeft} />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExitQuiz}
+              className="ml-2"
+            >
+              Keluar
+            </Button>
           </div>
         </div>
       </div>

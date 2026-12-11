@@ -56,7 +56,7 @@ export default function QuizCard({ quiz, onStart, onView }) {
           </div>
           <div className="flex items-center gap-1.5">
             <HelpCircle className="w-4 h-4 text-purple-500" />
-            <span>{quiz.total_soal || quiz.jumlah_soal || '10'} Soal</span>
+            <span>{quiz.total_soal !== undefined ? quiz.total_soal : (quiz.jumlah_soal || '?')} Soal</span>
           </div>
         </div>
       </Card.Body>

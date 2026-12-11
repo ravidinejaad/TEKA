@@ -152,15 +152,6 @@ export default function DashboardPage() {
           >
             Gabung Kelas
           </Button>
-          <Button
-            size="md"
-            variant="outline"
-            onClick={() => navigate('/quizzes')}
-            icon={BookOpen}
-            className="border-white/50 text-white hover:bg-white/10"
-          >
-            Jelajahi Kuis
-          </Button>
         </div>
       </div>
 
@@ -329,12 +320,6 @@ export default function DashboardPage() {
             ) : (
               <div className="text-center py-8 text-slate-400 text-xs">
                 <p>Belum ada riwayat kuis.</p>
-                <button
-                  onClick={() => navigate('/quizzes')}
-                  className="mt-2 text-purple-600 font-semibold hover:underline block mx-auto"
-                >
-                  Mulai Kuis Pertama
-                </button>
               </div>
             )}
           </div>

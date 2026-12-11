@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { classAPI } from '../../utils/api';
+import { quizAPI } from '../../utils/api';
 import QuizCard from '../../components/quiz/QuizCard';
 import Button from '../../components/ui/Button';
 import Loader from '../../components/ui/Loader';
@@ -13,43 +13,43 @@ export default function QuizzesPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
+  const [quizzes, setQuizzes] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedClass, setSelectedClass] = useState(searchParams.get('classId') || 'all');
 
   useEffect(() => {
-    fetchClasses();
+    fetchOpenQuizzes();
   }, []);
 
-  const fetchClasses = async () => {
+  const fetchOpenQuizzes = async () => {
     try {
       setLoading(true);
-      const response = await classAPI.getAll({ page: 1, limit: 50 });
-      setClasses(response?.data?.classes || response?.classes || []);
+      const response = await quizAPI.getOpen({ page: 1, limit: 100 });
+      
+      // The response from axios interceptor returns response.data directly
+      // So response should be: { success, message, data: { quizzes, pagination } }
+      const quizzesData = response?.data?.quizzes || response?.quizzes || [];
+      
+      console.log('Open quizzes response:', { response, quizzesData });
+      
+      setQuizzes(quizzesData);
+      
+      // Extract unique classes from quizzes
+      const uniqueClasses = Array.from(new Map(
+        quizzesData.map(q => [q.id_kelas, { id_kelas: q.id_kelas, nama_kelas: q.nama_kelas }])
+      ).values());
+      setClasses(uniqueClasses);
     } catch (error) {
-      console.error('Error fetching classes:', error);
+      console.error('Error fetching open quizzes:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  // Extract only published quizzes from enrolled classes
-  const allQuizzes = [];
-  classes.forEach((cls) => {
-    if (cls.quizzes && Array.isArray(cls.quizzes)) {
-      cls.quizzes.forEach((quiz) => {
-        // Only show published quizzes (students can't see drafts)
-        if (quiz.status === 'published') {
-          allQuizzes.push({
-            ...quiz,
-            nama_kelas: cls.nama_kelas,
-            id_kelas: cls.id_kelas,
-          });
-        }
-      });
-    }
-  });
+  // Use quizzes directly (all are open/published by default)
+  const allQuizzes = quizzes;
 
   // Filter quizzes
   const filteredQuizzes = allQuizzes.filter((quiz) => {
@@ -61,13 +61,12 @@ export default function QuizzesPage() {
     // Class filter
     const matchClass = selectedClass === 'all' || String(quiz.id_kelas) === String(selectedClass);
     
-    // No need for type filter anymore since we only show published
     return matchSearch && matchClass;
   });
 
-  // Count stats (only published quizzes)
+  // Count stats
   const totalQuizzes = allQuizzes.length;
-  const publishedQuizzes = allQuizzes.length; // All are published now
+  const publishedQuizzes = allQuizzes.length; // All are open/published
 
   if (loading) {
     return <div className="flex items-center justify-center py-12"><Loader text="Memuat daftar kuis..." /></div>;

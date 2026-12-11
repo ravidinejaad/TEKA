@@ -4,6 +4,7 @@ import {
   getClassQuizzes,
   getQuizDetail,
   getQuizQuestions,
+  getOpenQuizzes,
   updateQuiz,
   deleteQuiz,
   publishQuiz,
@@ -16,6 +17,7 @@ const router = express.Router();
 
 // Protected routes
 router.post('/', verifyToken, authorize('teacher'), quizValidation, createQuiz);
+router.get('/open', verifyToken, paginationValidation, getOpenQuizzes);
 router.get('/classes/:classId', verifyToken, paginationValidation, getClassQuizzes);
 router.get('/:id', verifyToken, idValidation, getQuizDetail);
 router.get('/:id/questions', verifyToken, idValidation, getQuizQuestions);

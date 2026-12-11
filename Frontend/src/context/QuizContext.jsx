@@ -6,7 +6,8 @@ import { storage } from '../utils/storage';
 const QuizContext = createContext(null);
 
 export function QuizProvider({ children }) {
-  const [attempt, setAttempt] = useState(() => storage.get(STORAGE_KEYS.QUIZ_STATE, null));
+  const savedState = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
+  const [attempt, setAttempt] = useState(savedState);
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -15,6 +16,15 @@ export function QuizProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const timerRef = useRef(null);
+
+  // Auto-load questions when attempt is restored from localStorage
+  useEffect(() => {
+    if (attempt?.id_percobaan && questions.length === 0) {
+      loadAttempt(attempt.id_percobaan).catch((err) => {
+        console.error('Failed to reload attempt on mount:', err);
+      });
+    }
+  }, []);
 
   // Restore or manage countdown timer
   useEffect(() => {
@@ -54,7 +64,15 @@ export function QuizProvider({ children }) {
       setCurrentIndex(0);
       setAnswers({});
       setFlagged([]);
-      storage.set(STORAGE_KEYS.QUIZ_STATE, attemptData);
+      // Save only attempt info to localStorage, NOT questions (fetch from DB on page load)
+      storage.set(STORAGE_KEYS.QUIZ_STATE, {
+        id_percobaan: attemptData.id_percobaan,
+        id_kuis: attemptData.id_kuis,
+        waktu_mulai: attemptData.waktu_mulai,
+        waktu_batas: attemptData.waktu_batas,
+        durasi_menit: attemptData.durasi_menit,
+        status: attemptData.status || 'ongoing'
+      });
       return attemptData;
     } finally {
       setLoading(false);
@@ -70,8 +88,17 @@ export function QuizProvider({ children }) {
         throw new Error('Sesi kuis tidak valid atau sudah berakhir.');
       }
       setAttempt(data);
+      // Always load questions from backend, not from localStorage
       setQuestions(data.questions || data.soal || []);
-      storage.set(STORAGE_KEYS.QUIZ_STATE, data);
+      // Save only attempt info to localStorage, NOT questions
+      storage.set(STORAGE_KEYS.QUIZ_STATE, {
+        id_percobaan: data.id_percobaan,
+        id_kuis: data.id_kuis,
+        waktu_mulai: data.waktu_mulai,
+        waktu_batas: data.waktu_batas,
+        durasi_menit: data.durasi_menit,
+        status: data.status
+      });
       return data;
     } finally {
       setLoading(false);

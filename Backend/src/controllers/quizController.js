@@ -53,8 +53,8 @@ export async function createQuiz(req, res) {
     const quizId = await transaction(async (connection) => {
       const [insertResult] = await connection.execute(
         `INSERT INTO quizzes 
-         (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id_kelas,
           judul,
@@ -64,11 +64,7 @@ export async function createQuiz(req, res) {
           waktu_selesai,
           bisa_coba_ulang || false,
           tampilkan_jawaban || false,
-          tampilkan_pembahasan || false,
-          memerlukan_kode || false,
-          memerlukan_kode ? (kode_akses || generateRandomCode(6).toUpperCase()) : null,
-          acak_soal || false,
-          acak_opsi || false
+          tampilkan_pembahasan || false
         ]
       );
 
@@ -111,7 +107,7 @@ async function getQuizWithQuestions(quizId) {
   const quiz = await queryOne(
     `SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, 
             waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, 
-            memerlukan_kode, kode_akses, acak_soal, acak_opsi, created_at FROM quizzes WHERE id_kuis = ?`,
+            created_at FROM quizzes WHERE id_kuis = ?`,
     [quizId]
   );
 
@@ -126,9 +122,23 @@ async function getQuizWithQuestions(quizId) {
     [quizId]
   );
 
+  // Load options for each question
+  const questionsWithOptions = [];
+  for (const q of (questions || [])) {
+    if (q.jenis_soal === 'pilihan_ganda') {
+      const options = await query(
+        'SELECT id_opsi, label_opsi, teks_opsi, urutan FROM question_options WHERE id_soal = ? ORDER BY urutan',
+        [q.id_soal]
+      );
+      questionsWithOptions.push({ ...q, options: options || [] });
+    } else {
+      questionsWithOptions.push({ ...q, options: [] });
+    }
+  }
+
   return {
     ...quiz,
-    questions: questions || []
+    questions: questionsWithOptions
   };
 }
 
@@ -201,12 +211,15 @@ export async function getClassQuizzes(req, res) {
       params
     );
 
-    // Get quizzes
+    // Get quizzes with question count
     const quizzes = await query(
-      `SELECT id_kuis, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, 
-              status, bisa_coba_ulang, created_at
+      `SELECT q.id_kuis, q.judul, q.deskripsi, q.durasi_menit, q.waktu_mulai, q.waktu_selesai, 
+              q.status, q.bisa_coba_ulang, q.created_at,
+              COUNT(qq.id_soal) as total_soal
        FROM quizzes q 
+       LEFT JOIN quiz_questions qq ON q.id_kuis = qq.id_kuis
        WHERE ${whereClause}
+       GROUP BY q.id_kuis
        ORDER BY q.waktu_mulai DESC
        LIMIT ? OFFSET ?`,
       [...params, limitNum, offset]
@@ -242,7 +255,7 @@ export async function getQuizDetail(req, res) {
     const userId = req.user.id_user;
 
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan FROM quizzes WHERE id_kuis = ?',
       [id]
     );
 
@@ -311,18 +324,18 @@ export async function getQuizDetail(req, res) {
     // Get options for multiple choice
     let questionsWithOptions = questions;
     if (req.user.role === 'teacher' || quiz.status === 'published') {
-      questionsWithOptions = await Promise.all(
-        questions.map(async (q) => {
-          if (q.jenis_soal === 'pilihan_ganda') {
-            const options = await query(
-              'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
-              [q.id_soal]
-            );
-            return { ...q, options };
-          }
-          return q;
-        })
-      );
+      questionsWithOptions = [];
+      for (const q of questions) {
+        if (q.jenis_soal === 'pilihan_ganda') {
+          const options = await query(
+            'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
+            [q.id_soal]
+          );
+          questionsWithOptions.push({ ...q, options: options || [] });
+        } else {
+          questionsWithOptions.push(q);
+        }
+      }
     }
 
     res.json({
@@ -627,6 +640,135 @@ export async function closeQuiz(req, res) {
 }
 
 
+// Get open quizzes (published and not closed, before end time)
+export async function getOpenQuizzes(req, res) {
+  try {
+    const userId = req.user.id_user;
+    const { page = 1, limit = 10, search } = req.query;
+
+    // Get all classes user is member of
+    const userClasses = await query(
+      'SELECT id_kelas FROM class_members WHERE id_user = ?',
+      [userId]
+    );
+
+    if (!userClasses || userClasses.length === 0) {
+      return res.json({
+        success: true,
+        message: 'Tidak ada kuis yang tersedia',
+        data: {
+          quizzes: [],
+          pagination: {
+            current_page: 1,
+            per_page: parseInt(limit) || 10,
+            total: 0,
+            total_pages: 0
+          }
+        }
+      });
+    }
+
+    const classIds = userClasses.map(c => c.id_kelas);
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, parseInt(limit) || 10);
+    const offset = (pageNum - 1) * limitNum;
+
+    // Build where clause
+    const placeholders = classIds.map(() => '?').join(',');
+    let whereClause = `q.id_kelas IN (${placeholders}) AND q.status = 'published' AND q.waktu_selesai > NOW()`;
+    let params = [...classIds];
+
+    if (search) {
+      whereClause += ' AND (q.judul LIKE ? OR q.deskripsi LIKE ?)';
+      const searchTerm = `%${search}%`;
+      params.push(searchTerm, searchTerm);
+    }
+
+    // Get count
+    const countResult = await queryOne(
+      `SELECT COUNT(*) as total FROM quizzes q WHERE ${whereClause}`,
+      params
+    );
+
+    // Get quizzes basic info
+    const quizzes = await query(
+      `SELECT 
+        q.id_kuis, q.judul, q.deskripsi, q.durasi_menit, q.waktu_mulai, 
+        q.waktu_selesai, q.bisa_coba_ulang, q.tampilkan_jawaban, 
+        q.tampilkan_pembahasan, q.created_at,
+        c.nama_kelas,
+        TIMESTAMPDIFF(MINUTE, NOW(), q.waktu_selesai) as sisa_waktu
+       FROM quizzes q
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       WHERE ${whereClause}
+       ORDER BY q.waktu_selesai ASC
+       LIMIT ? OFFSET ?`,
+      [...params, limitNum, offset]
+    );
+
+    // Get attempt data for each quiz separately
+    const formattedQuizzes = [];
+    for (const quiz of quizzes) {
+      let sudahDikerjakan = 0;
+      let skorTerakhir = null;
+      let totalSoal = 0;
+
+      try {
+        const attemptData = await queryOne(
+          'SELECT COUNT(*) as count FROM quiz_attempts WHERE id_kuis = ? AND id_user = ?',
+          [quiz.id_kuis, userId]
+        );
+        sudahDikerjakan = attemptData?.count || 0;
+
+        const scoreData = await queryOne(
+          'SELECT skor FROM quiz_attempts WHERE id_kuis = ? AND id_user = ? ORDER BY created_at DESC LIMIT 1',
+          [quiz.id_kuis, userId]
+        );
+        skorTerakhir = scoreData?.skor || null;
+
+        const soalData = await queryOne(
+          'SELECT COUNT(*) as count FROM quiz_questions WHERE id_kuis = ?',
+          [quiz.id_kuis]
+        );
+        totalSoal = soalData?.count || 0;
+      } catch (err) {
+        console.error('Error getting quiz details:', err);
+      }
+
+      formattedQuizzes.push({
+        ...quiz,
+        sudah_dikerjakan: sudahDikerjakan,
+        skor_terakhir: skorTerakhir,
+        total_soal: totalSoal,
+        status_kuis: quiz.sisa_waktu > 0 ? 'terbuka' : 'ditutup',
+        bisa_dikerjakan: quiz.sisa_waktu > 0 && (!quiz.bisa_coba_ulang ? sudahDikerjakan === 0 : true)
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Daftar kuis terbuka berhasil diambil',
+      data: {
+        quizzes: formattedQuizzes,
+        pagination: {
+          current_page: pageNum,
+          per_page: limitNum,
+          total: countResult.total || 0,
+          total_pages: Math.ceil((countResult.total || 0) / limitNum)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get open quizzes error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat mengambil daftar kuis terbuka',
+      data: null,
+      error: error.message
+    });
+  }
+}
+
 // Get quiz questions (for quiz attempt)
 export async function getQuizQuestions(req, res) {
   try {
@@ -643,38 +785,50 @@ export async function getQuizQuestions(req, res) {
       });
     }
 
-    // Check if user has access (either student in class or teacher who owns the class)
-    const [accessCheck] = await query(
+    // Check if user has access
+    const accessCheck = await queryOne(
       `SELECT 1 FROM class_members 
-       WHERE id_kelas = ? AND id_user = ?
-       UNION
-       SELECT 1 FROM classes 
-       WHERE id_kelas = ? AND id_pengajar = ?
-       LIMIT 1`,
-      [quiz.id_kelas, userId, quiz.id_kelas, userId]
+       WHERE id_kelas = ? AND id_user = ?`,
+      [quiz.id_kelas, userId]
     );
 
     if (!accessCheck) {
-      return res.status(403).json({
-        success: false,
-        message: 'Anda tidak memiliki akses ke quiz ini'
-      });
+      // Check if teacher
+      const isTeacher = await queryOne(
+        `SELECT 1 FROM classes 
+         WHERE id_kelas = ? AND id_pengajar = ?`,
+        [quiz.id_kelas, userId]
+      );
+      
+      if (!isTeacher) {
+        return res.status(403).json({
+          success: false,
+          message: 'Anda tidak memiliki akses ke quiz ini'
+        });
+      }
     }
 
     // Return questions without correct answers
-    const questions = quiz.questions.map(q => ({
-      id_soal: q.id_soal,
-      pertanyaan: q.pertanyaan,
-      jenis_soal: q.jenis_soal,
-      bobot: q.bobot,
-      urutan: q.urutan,
-      options: q.options.map(opt => ({
-        id_opsi: opt.id_opsi,
-        label_opsi: opt.label_opsi,
-        teks_opsi: opt.teks_opsi,
-        urutan: opt.urutan
-      }))
-    }));
+    const questions = quiz.questions.map(q => {
+      const questionObj = {
+        id_soal: q.id_soal,
+        pertanyaan: q.pertanyaan,
+        jenis_soal: q.jenis_soal,
+        bobot: q.bobot,
+        urutan: q.urutan
+      };
+
+      if (q.options && q.options.length > 0) {
+        questionObj.options = q.options.map(opt => ({
+          id_opsi: opt.id_opsi,
+          label_opsi: opt.label_opsi,
+          teks_opsi: opt.teks_opsi,
+          urutan: opt.urutan
+        }));
+      }
+
+      return questionObj;
+    });
 
     res.json({
       success: true,

@@ -55,14 +55,18 @@ export default function QuizDetailPage() {
       }
 
       const response = await quizAPI.startAttempt(payload);
-      const attemptId = response?.data?.id_percobaan || response?.id_percobaan;
+      const attemptData = response?.data || response;
+      const attemptId = attemptData?.id_percobaan;
       
       if (attemptId) {
         toast.success('Kuis dimulai! Semangat!');
         navigate(`/quiz/play/${attemptId}`);
+      } else {
+        throw new Error('Gagal mendapatkan ID percobaan');
       }
     } catch (error) {
       toast.error(error.message || 'Gagal memulai kuis');
+    } finally {
       setStarting(false);
     }
   };

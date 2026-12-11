@@ -102,13 +102,14 @@ export const userAPI = {
 // Quizzes
 export const quizAPI = {
   getAll: (params) => API.get('/quizzes', { params }),
+  getOpen: (params) => API.get('/quizzes/open', { params }),
   getByClass: (classId, params) => API.get(`/quizzes/classes/${classId}`, { params }),
   getById: (id) => API.get(`/quizzes/${id}`),
   create: (data) => API.post('/quizzes', data),
   update: (id, data) => API.put(`/quizzes/${id}`, data),
   publish: (id) => API.post(`/quizzes/${id}/publish`),
   close: (id) => API.post(`/quizzes/${id}/close`),
-  startAttempt: (id_kuis) => API.post('/quiz-attempts', { id_kuis }),
+  startAttempt: (data) => API.post('/quiz-attempts', typeof data === 'object' ? data : { id_kuis: data }),
   getAttempt: (id) => API.get(`/quiz-attempts/${id}`),
   saveAnswer: (attemptId, data) => API.post(`/quiz-attempts/${attemptId}/answers`, data),
   submitAttempt: (attemptId) => API.post(`/quiz-attempts/${attemptId}/submit`),
