@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { GraduationCap, Plus, Trash2, Edit2, Search, Users, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { GraduationCap, Plus, Trash2, Edit2, Search, Users, X, ArrowRight } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 import { teacherAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -8,6 +9,7 @@ import Badge from '../../components/ui/Badge';
 import { toast } from '../../components/ui/Toast';
 
 export default function TeacherClassesPage() {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -34,9 +36,15 @@ export default function TeacherClassesPage() {
   // Parse data with multiple fallbacks to prevent undefined errors
   const classes = Array.isArray(classesData) 
     ? classesData 
-    : Array.isArray(classesData?.data) 
-      ? classesData.data 
-      : [];
+    : Array.isArray(classesData?.classes)
+      ? classesData.classes
+      : Array.isArray(classesData?.data) 
+        ? classesData.data 
+        : [];
+  
+  // Debug logging
+  console.log('TeacherClassesPage - Raw classesData:', classesData);
+  console.log('TeacherClassesPage - Parsed classes:', classes);
       
   const members = Array.isArray(membersData)
     ? membersData
@@ -148,13 +156,29 @@ export default function TeacherClassesPage() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center">Memuat kelas...</div>;
+    return (
+      <div className="p-8 text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+        <div>Memuat kelas...</div>
+      </div>
+    );
   }
 
   if (error) {
+    console.error('TeacherClassesPage - Error:', error);
     return (
       <div className="p-8 text-center">
-        <div className="text-red-600 mb-4">Error: {error.message || 'Gagal memuat data kelas'}</div>
+        <div className="text-red-600 mb-4">
+          <div className="font-bold mb-2">Error: {error.message || 'Gagal memuat data kelas'}</div>
+          <div className="text-sm text-slate-600">
+            {error.status && `Status: ${error.status}`}
+          </div>
+          {error.data && (
+            <pre className="mt-4 p-4 bg-slate-100 rounded text-left text-xs overflow-auto">
+              {JSON.stringify(error.data, null, 2)}
+            </pre>
+          )}
+        </div>
         <Button onClick={refetch}>Coba Lagi</Button>
       </div>
     );
@@ -193,18 +217,26 @@ export default function TeacherClassesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredClasses.map((cls) => (
             <div key={cls.id_kelas} className="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-              <div className="bg-gradient-to-br from-purple-600 to-blue-600 p-6 text-white">
+              {/* Click to open detail */}
+              <div 
+                className="bg-gradient-to-br from-purple-600 to-blue-600 p-6 text-white cursor-pointer hover:from-purple-700 hover:to-blue-700 transition-colors"
+                onClick={() => navigate(`/teacher/class-detail?classId=${cls.id_kelas}`)}
+              >
                 <div className="flex items-start justify-between mb-3">
                   <Badge variant="white" size="sm">{cls.kode_kelas}</Badge>
                   <div className="flex items-center gap-1 text-sm">
                     <Users className="w-4 h-4" />
-                    <span>{cls.memberCount || 0}</span>
+                    <span>{cls.jumlah_anggota || 0}</span>
                   </div>
                 </div>
                 <h3 className="text-xl font-bold mb-2">{cls.nama_kelas || cls.name || 'Unnamed Class'}</h3>
                 <p className="text-sm text-purple-100 line-clamp-2">
                   {cls.deskripsi || cls.description || 'Tidak ada deskripsi'}
                 </p>
+                <div className="mt-4 flex items-center gap-2 text-sm text-purple-100">
+                  <ArrowRight className="w-4 h-4" />
+                  <span>Klik untuk lihat detail & kuis</span>
+                </div>
               </div>
 
               <div className="p-4 flex gap-2">

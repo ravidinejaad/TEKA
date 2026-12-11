@@ -57,19 +57,9 @@ export default function Sidebar({ onCloseMobile }) {
           end: true,
         },
         {
-          to: '/teacher/questions',
-          label: 'Bank Soal',
-          icon: BookOpen,
-        },
-        {
           to: '/teacher/classes',
           label: 'Kelas Saya',
           icon: GraduationCap,
-        },
-        {
-          to: '/teacher/quizzes',
-          label: 'Kuis Saya',
-          icon: FolderTree,
         },
         {
           to: '/teacher/profile',

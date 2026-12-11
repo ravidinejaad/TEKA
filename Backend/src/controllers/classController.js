@@ -66,8 +66,8 @@ export async function getUserClasses(req, res) {
       sql = 'SELECT c.id_kelas, c.nama_kelas, c.kode_kelas, c.deskripsi, c.id_kategori, c.created_at FROM classes c WHERE c.id_pengajar = ? ORDER BY c.created_at DESC LIMIT ? OFFSET ?';
       params = [userId, limitNum, offset];
     } else {
-      // Student sees classes they're a member of
-      sql = `SELECT c.id_kelas, c.nama_kelas, c.kode_kelas, c.deskripsi, c.id_kategori, c.id_pengajar, c.created_at 
+      // Student sees classes they're a member of (WITHOUT kode_kelas)
+      sql = `SELECT c.id_kelas, c.nama_kelas, c.deskripsi, c.id_kategori, c.id_pengajar, c.created_at 
              FROM classes c 
              JOIN class_members cm ON c.id_kelas = cm.id_kelas 
              WHERE cm.id_user = ? 
