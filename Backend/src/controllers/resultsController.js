@@ -258,11 +258,12 @@ export async function getUserQuizHistory(req, res) {
     // Get history
     const history = await query(
       `SELECT qa.id_percobaan, qa.id_kuis, q.judul as quiz_title, qa.waktu_mulai, qa.waktu_kirim, qa.skor,
-              COUNT(qan.id_jawaban) as total_questions,
+              COUNT(DISTINCT qq.id_soal) as total_questions,
               SUM(CASE WHEN qan.is_benar = true THEN 1 ELSE 0 END) as correct_answers
        FROM quiz_attempts qa
        JOIN quizzes q ON qa.id_kuis = q.id_kuis
-       LEFT JOIN quiz_answers qan ON qa.id_percobaan = qan.id_percobaan
+       LEFT JOIN quiz_questions qq ON qa.id_kuis = qq.id_kuis
+       LEFT JOIN quiz_answers qan ON qa.id_percobaan = qan.id_percobaan AND qan.is_benar = true
        WHERE qa.id_user = ? AND qa.status = ?
        GROUP BY qa.id_percobaan
        ORDER BY qa.waktu_kirim DESC

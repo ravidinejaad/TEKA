@@ -8,7 +8,7 @@ import {
   getUserAttempts
 } from '../controllers/quizAttemptController.js';
 import { verifyToken, authorize } from '../middleware/auth.js';
-import { idValidation } from '../middleware/validation.js';
+import { idValidation, quizIdValidation } from '../middleware/validation.js';
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.post('/:id/submit', verifyToken, authorize('student'), idValidation, subm
 router.post('/:id/complete', verifyToken, authorize('student'), idValidation, submitQuiz); // Alias
 router.get('/:id/results', verifyToken, idValidation, getResults);
 router.get('/:id/result', verifyToken, idValidation, getResults); // Alias
-router.get('/quiz/:quizId/history', verifyToken, authorize('student'), idValidation, getUserAttempts);
+router.get('/quiz/:quizId/history', verifyToken, authorize('student'), quizIdValidation, getUserAttempts);
 router.get('/history', verifyToken, authorize('student'), getUserAttempts);
 
 export default router;

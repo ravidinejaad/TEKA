@@ -138,9 +138,11 @@ export const quizValidation = [
     .isInt({ min: 1 })
     .withMessage('Durasi harus angka positif'),
   body('waktu_mulai')
+    .optional({ values: 'falsy' })
     .isISO8601()
     .withMessage('Format waktu mulai tidak valid'),
   body('waktu_selesai')
+    .optional({ values: 'falsy' })
     .isISO8601()
     .withMessage('Format waktu selesai tidak valid'),
   body('questions')
@@ -164,9 +166,13 @@ export const paginationValidation = [
 ];
 
 // ID validation
-export const idValidation = [
-  param('id')
+export const paramIdValidation = (paramName) => [
+  param(paramName)
     .isInt({ min: 1 })
     .withMessage('ID harus berupa angka positif'),
   handleValidationErrors
 ];
+
+export const idValidation = paramIdValidation('id');
+export const quizIdValidation = paramIdValidation('quizId');
+export const classIdValidation = paramIdValidation('classId');

@@ -41,6 +41,9 @@ import TeacherClassDetailPage from './pages/teacher/TeacherClassDetailPage';
 import CreateQuizPage from './pages/teacher/CreateQuizPage';
 import EditQuizPage from './pages/teacher/EditQuizPage';
 import ManageStudentsPage from './pages/teacher/ManageStudentsPage';
+import TeacherQuizzesPage from './pages/teacher/TeacherQuizzesPage';
+import TeacherQuestionsPage from './pages/teacher/TeacherQuestionsPage';
+import TeacherQuizResultsPage from './pages/teacher/TeacherQuizResultsPage';
 import TestAPIPage from './pages/teacher/TestAPIPage';
 
 // Shared Pages
@@ -167,10 +170,13 @@ export default function App() {
               <Route index element={<Navigate to="/teacher/dashboard" replace />} />
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="classes" element={<TeacherClassesPage />} />
+              <Route path="quizzes" element={<TeacherQuizzesPage />} />
+              <Route path="questions" element={<TeacherQuestionsPage />} />
               <Route path="test-api" element={<TestAPIPage />} />
               <Route path="class-detail" element={<TeacherClassDetailPage />} />
               <Route path="quiz/create" element={<CreateQuizPage />} />
               <Route path="quiz/edit/:id" element={<EditQuizPage />} />
+              <Route path="quiz/:quizId/results" element={<TeacherQuizResultsPage />} />
               <Route path="class/:classId/students" element={<ManageStudentsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>

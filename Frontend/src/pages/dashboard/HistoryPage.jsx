@@ -10,6 +10,8 @@ import {
   RefreshCw,
   Trophy,
   Eye,
+  TrendingUp,
+  BarChart3,
 } from 'lucide-react';
 
 export default function HistoryPage() {
@@ -54,6 +56,13 @@ export default function HistoryPage() {
     return { bg: 'bg-red-100', text: 'text-red-700', label: 'Perlu Latihan' };
   };
 
+  const getScoreColor = (score) => {
+    if (score >= 80) return '#10b981'; // green
+    if (score >= 60) return '#3b82f6'; // blue
+    if (score >= 40) return '#eab308'; // yellow
+    return '#ef4444'; // red
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
@@ -67,10 +76,13 @@ export default function HistoryPage() {
 
   // Compute stats from history
   const avgScore = history.length > 0
-    ? Math.round(history.reduce((sum, h) => sum + (h.skor || 0), 0) / history.length)
+    ? Math.round(history.reduce((sum, h) => {
+        const score = Number(h.skor) || 0;
+        return sum + score;
+      }, 0) / history.length)
     : 0;
   const bestScore = history.length > 0
-    ? Math.max(...history.map((h) => h.skor || 0))
+    ? Math.max(...history.map((h) => Number(h.skor) || 0))
     : 0;
 
   return (
@@ -107,11 +119,25 @@ export default function HistoryPage() {
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2 rounded-lg bg-blue-50">
-                <Award className="w-5 h-5 text-blue-600" />
+                <BarChart3 className="w-5 h-5 text-blue-600" />
               </div>
               <p className="text-sm text-slate-600">Rata-rata Skor</p>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{avgScore}</p>
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-3xl font-bold text-slate-900">{avgScore}</p>
+                <div className="w-24 h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(100, avgScore)}%`,
+                      backgroundColor: getScoreColor(avgScore),
+                    }}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-slate-500">{getScoreBadge(avgScore).label}</p>
+            </div>
           </div>
           <div className="bg-white rounded-xl border border-slate-200 p-5">
             <div className="flex items-center gap-3 mb-2">
@@ -130,8 +156,10 @@ export default function HistoryPage() {
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="divide-y divide-slate-100">
             {history.map((attempt) => {
-              const score = attempt.skor || 0;
+              const score = Number(attempt.skor) || 0;
               const scoreBadge = getScoreBadge(score);
+              const totalQuestions = Number(attempt.total_questions) || 0;
+              const correctAnswers = Number(attempt.correct_answers) || 0;
 
               return (
                 <div
@@ -149,8 +177,8 @@ export default function HistoryPage() {
                           <h3 className="font-bold text-base text-slate-900">
                             {attempt.quiz_title || attempt.judul || `Kuis #${attempt.id_kuis}`}
                           </h3>
-                          <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-slate-500">
-                            <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-4 mt-2 text-sm">
+                            <div className="flex items-center gap-1 text-slate-500">
                               <Clock className="w-4 h-4" />
                               <span>
                                 {attempt.waktu_mulai
@@ -164,10 +192,11 @@ export default function HistoryPage() {
                                   : '—'}
                               </span>
                             </div>
-                            {attempt.total_questions > 0 && (
-                              <span className="text-xs">
-                                {attempt.correct_answers || 0}/{attempt.total_questions} Benar
-                              </span>
+                            {totalQuestions > 0 && (
+                              <div className="flex items-center gap-1 text-slate-600 bg-slate-50 px-2 py-1 rounded">
+                                <span className="font-semibold">{correctAnswers}/{totalQuestions}</span>
+                                <span className="text-xs">Benar</span>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -175,20 +204,29 @@ export default function HistoryPage() {
                     </div>
 
                     {/* Score & Action */}
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-col sm:flex-row items-center gap-4">
                       <div className="text-center">
                         <div
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold ${scoreBadge.bg} ${scoreBadge.text}`}
                         >
                           <Award className="w-5 h-5" />
-                          <span className="text-2xl">{score}</span>
+                          <span className="text-2xl">{Math.round(score)}</span>
+                        </div>
+                        <div className="mt-2 w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${Math.min(100, score)}%`,
+                              backgroundColor: getScoreColor(score),
+                            }}
+                          />
                         </div>
                         <p className="text-xs text-slate-400 mt-1">{scoreBadge.label}</p>
                       </div>
 
                       <button
                         onClick={() => navigate(`/quiz/result/${attempt.id_percobaan}`)}
-                        className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-semibold text-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-semibold text-sm whitespace-nowrap"
                       >
                         <Eye className="w-4 h-4" />
                         <span>Detail</span>

@@ -4,19 +4,19 @@ import { query, queryOne, transaction } from '../database/connection.js';
 export async function createQuestion(req, res) {
   try {
     const teacherId = req.user.id_user;
-    const { pertanyaan, jenis_soal, kunci_jawaban, pembahasan, options } = req.body;
+    const { pertanyaan, jenis_soal, kunci_jawaban, pembahasan, options, multiple_choice } = req.body;
 
     // Insert question using transaction
     const result = await transaction(async (connection) => {
       const [insertResult] = await connection.execute(
-        'INSERT INTO questions (id_pengajar, pertanyaan, jenis_soal, kunci_jawaban, pembahasan) VALUES (?, ?, ?, ?, ?)',
-        [teacherId, pertanyaan, jenis_soal, kunci_jawaban, pembahasan || null]
+        'INSERT INTO questions (id_pengajar, pertanyaan, jenis_soal, kunci_jawaban, pembahasan, multiple_choice) VALUES (?, ?, ?, ?, ?, ?)',
+        [teacherId, pertanyaan, jenis_soal, kunci_jawaban, pembahasan || null, multiple_choice ? 1 : 0]
       );
 
       const questionId = insertResult.insertId;
 
-      // Insert options if provided and it's multiple choice
-      if (options && options.length > 0 && jenis_soal === 'pilihan_ganda') {
+      // Insert options if provided and it's multiple choice (either type)
+      if (options && options.length > 0 && (jenis_soal === 'pilihan_ganda' || jenis_soal === 'pilihan_ganda_multiple')) {
         for (let i = 0; i < options.length; i++) {
           const option = options[i];
           await connection.execute(
@@ -50,7 +50,7 @@ export async function createQuestion(req, res) {
 // Get question with options helper
 async function getQuestionWithOptions(questionId) {
   const question = await queryOne(
-    'SELECT id_soal, id_pengajar, pertanyaan, jenis_soal, kunci_jawaban, pembahasan, created_at FROM questions WHERE id_soal = ?',
+    'SELECT id_soal, id_pengajar, pertanyaan, jenis_soal, kunci_jawaban, pembahasan, multiple_choice, created_at FROM questions WHERE id_soal = ?',
     [questionId]
   );
 
@@ -101,7 +101,7 @@ export async function getTeacherQuestions(req, res) {
 
     // Get questions
     const questions = await query(
-      `SELECT id_soal, pertanyaan, jenis_soal, kunci_jawaban, pembahasan, created_at 
+      `SELECT id_soal, pertanyaan, jenis_soal, kunci_jawaban, pembahasan, multiple_choice, created_at 
        FROM questions q 
        WHERE ${whereClause} 
        ORDER BY q.created_at DESC 
@@ -203,7 +203,7 @@ export async function updateQuestion(req, res) {
   try {
     const { id } = req.params;
     const teacherId = req.user.id_user;
-    const { pertanyaan, jenis_soal, kunci_jawaban, pembahasan, options } = req.body;
+    const { pertanyaan, jenis_soal, kunci_jawaban, pembahasan, options, multiple_choice } = req.body;
 
     // Check ownership
     const question = await queryOne(
@@ -248,6 +248,10 @@ export async function updateQuestion(req, res) {
         updates.push('pembahasan = ?');
         values.push(pembahasan || null);
       }
+      if (multiple_choice !== undefined) {
+        updates.push('multiple_choice = ?');
+        values.push(multiple_choice ? 1 : 0);
+      }
 
       if (updates.length > 0) {
         values.push(id);
@@ -258,7 +262,7 @@ export async function updateQuestion(req, res) {
       }
 
       // Update options if provided
-      if (options && options.length > 0 && jenis_soal === 'pilihan_ganda') {
+      if (options && options.length > 0 && (jenis_soal === 'pilihan_ganda' || jenis_soal === 'pilihan_ganda_multiple')) {
         // Delete existing options
         await connection.execute('DELETE FROM question_options WHERE id_soal = ?', [id]);
 

@@ -10,22 +10,22 @@ import {
   getUserProgress
 } from '../controllers/resultsController.js';
 import { verifyToken, authorize } from '../middleware/auth.js';
-import { idValidation, paginationValidation } from '../middleware/validation.js';
+import { quizIdValidation, classIdValidation, paginationValidation } from '../middleware/validation.js';
 
 const router = express.Router();
 
 // Quiz results (teacher)
-router.get('/quizzes/:quizId', verifyToken, authorize('teacher'), idValidation, paginationValidation, getQuizResults);
+router.get('/quizzes/:quizId', verifyToken, authorize('teacher'), quizIdValidation, paginationValidation, getQuizResults);
 
 // Quiz analytics (teacher)
-router.get('/quizzes/:quizId/analytics', verifyToken, authorize('teacher'), idValidation, getQuizAnalytics);
+router.get('/quizzes/:quizId/analytics', verifyToken, authorize('teacher'), quizIdValidation, getQuizAnalytics);
 
 // Export routes (teacher)
-router.get('/quizzes/:quizId/export', verifyToken, authorize('teacher'), idValidation, exportQuizResults);
-router.get('/leaderboard/classes/:classId/export', verifyToken, authorize('teacher'), idValidation, exportClassLeaderboard);
+router.get('/quizzes/:quizId/export', verifyToken, authorize('teacher'), quizIdValidation, exportQuizResults);
+router.get('/leaderboard/classes/:classId/export', verifyToken, authorize('teacher'), classIdValidation, exportClassLeaderboard);
 
 // Leaderboard
-router.get('/leaderboard/classes/:classId', verifyToken, idValidation, paginationValidation, getClassLeaderboard);
+router.get('/leaderboard/classes/:classId', verifyToken, classIdValidation, paginationValidation, getClassLeaderboard);
 
 // User history and stats
 router.get('/user/history', verifyToken, authorize('student'), paginationValidation, getUserQuizHistory);

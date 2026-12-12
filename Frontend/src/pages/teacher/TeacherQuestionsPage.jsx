@@ -26,6 +26,7 @@ export default function TeacherQuestionsPage() {
     kunci_jawaban: '',
     pembahasan: '',
     options: ['', '', '', ''],
+    multiple_choice: false,
   });
 
   const { data: questionsData, loading, refetch } = useApi(
@@ -33,19 +34,36 @@ export default function TeacherQuestionsPage() {
     [search, filterType]
   );
 
+  const { data: teacherQuizzesData } = useApi(() => teacherAPI.getQuizzes(), []);
+  const teacherQuizzes = teacherQuizzesData?.data?.quizzes || teacherQuizzesData?.quizzes || [];
+
   const questions = questionsData?.data?.questions || questionsData?.questions || [];
 
   const handleOpenModal = (question = null) => {
     if (question) {
       setEditingQuestion(question);
+      
+      // Parse kunci_jawaban for multiple answers
+      let kunciJawaban = question.kunci_jawaban;
+      let isMultipleChoice = false;
+      try {
+        if (Array.isArray(JSON.parse(kunciJawaban))) {
+          isMultipleChoice = true;
+          kunciJawaban = JSON.stringify(JSON.parse(kunciJawaban));
+        }
+      } catch (e) {
+        // Not JSON, leave as is
+      }
+
       setFormData({
         pertanyaan: question.pertanyaan,
         jenis_soal: question.jenis_soal,
-        kunci_jawaban: question.kunci_jawaban,
+        kunci_jawaban: kunciJawaban,
         pembahasan: question.pembahasan || '',
         options: question.options?.length > 0 
           ? question.options.map(opt => opt.teks_opsi)
           : ['', '', '', ''],
+        multiple_choice: isMultipleChoice,
       });
     } else {
       setEditingQuestion(null);
@@ -55,6 +73,7 @@ export default function TeacherQuestionsPage() {
         kunci_jawaban: '',
         pembahasan: '',
         options: ['', '', '', ''],
+        multiple_choice: false,
       });
     }
     setModalOpen(true);
@@ -70,6 +89,37 @@ export default function TeacherQuestionsPage() {
       return;
     }
 
+    // Validation for essai type
+    if (formData.jenis_soal === 'essai') {
+      if (formData.kunci_jawaban.trim().length < 5) {
+        toast.error('Kunci jawaban essai minimal 5 karakter (keywords)');
+        return;
+      }
+    }
+
+    // Validation for pilihan_ganda_multiple type
+    if (formData.jenis_soal === 'pilihan_ganda_multiple') {
+      try {
+        const correctAnswers = JSON.parse(formData.kunci_jawaban);
+        if (!Array.isArray(correctAnswers)) {
+          toast.error('Format jawaban harus array JSON: ["A","B","D"]');
+          return;
+        }
+        if (correctAnswers.length < 2) {
+          toast.error('Minimal 2 jawaban benar untuk pilihan ganda berganda');
+          return;
+        }
+        // Validate each answer is single letter A-Z
+        if (!correctAnswers.every(ans => /^[A-Z]$/.test(ans))) {
+          toast.error('Setiap jawaban harus huruf tunggal (A-Z)');
+          return;
+        }
+      } catch (e) {
+        toast.error('Format jawaban harus array JSON: ["A","B","D"]');
+        return;
+      }
+    }
+
     const payload = {
       pertanyaan: formData.pertanyaan,
       jenis_soal: formData.jenis_soal,
@@ -77,13 +127,14 @@ export default function TeacherQuestionsPage() {
       pembahasan: formData.pembahasan,
     };
 
-    if (formData.jenis_soal === 'pilihan_ganda') {
+    if (formData.jenis_soal === 'pilihan_ganda' || formData.jenis_soal === 'pilihan_ganda_multiple') {
       const validOptions = formData.options.filter(opt => opt.trim());
       if (validOptions.length < 2) {
-        toast.error('Minimal 2 opsi pilihan ganda');
+        toast.error('Minimal 2 opsi untuk pilihan ganda');
         return;
       }
       payload.options = validOptions;
+      payload.multiple_choice = formData.jenis_soal === 'pilihan_ganda_multiple';
     }
 
     try {
@@ -190,8 +241,10 @@ export default function TeacherQuestionsPage() {
   const getTypeLabel = (type) => {
     const labels = {
       pilihan_ganda: 'Pilihan Ganda',
+      pilihan_ganda_multiple: 'Pilihan Ganda Berganda',
+      essai: 'Essai',
       benar_salah: 'Benar/Salah',
-      isian_singkat: 'Isian Singkat',
+      isian_singkat: 'Isian Singkat (Esai Singkat)',
     };
     return labels[type] || type;
   };
@@ -199,8 +252,10 @@ export default function TeacherQuestionsPage() {
   const getTypeColor = (type) => {
     const colors = {
       pilihan_ganda: 'primary',
+      pilihan_ganda_multiple: 'info',
+      essai: 'warning',
       benar_salah: 'success',
-      isian_singkat: 'warning',
+      isian_singkat: 'secondary',
     };
     return colors[type] || 'secondary';
   };
@@ -248,8 +303,10 @@ export default function TeacherQuestionsPage() {
           >
             <option value="all">Semua Jenis</option>
             <option value="pilihan_ganda">Pilihan Ganda</option>
+            <option value="pilihan_ganda_multiple">Pilihan Ganda Berganda</option>
+            <option value="essai">Essai</option>
             <option value="benar_salah">Benar/Salah</option>
-            <option value="isian_singkat">Isian Singkat</option>
+            <option value="isian_singkat">Isian Singkat (Esai Singkat)</option>
           </select>
         </div>
       </div>
@@ -268,20 +325,33 @@ export default function TeacherQuestionsPage() {
                   </div>
                   <h3 className="font-semibold text-slate-900 mb-2">{q.pertanyaan}</h3>
                   
-                  {q.jenis_soal === 'pilihan_ganda' && q.options && (
-                    <div className="mt-3 space-y-1">
-                      {q.options.map((opt, idx) => (
-                        <div key={opt.id_opsi} className="text-sm text-slate-600 flex items-center gap-2">
-                          <span className="font-semibold text-slate-400">{opt.label_opsi}.</span>
-                          <span>{opt.teks_opsi}</span>
-                        </div>
-                      ))}
+                  {q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'pilihan_ganda_multiple' ? (
+                    q.options && (
+                      <div className="mt-3 space-y-1">
+                        {q.options.map((opt, idx) => (
+                          <div key={opt.id_opsi} className="text-sm text-slate-600 flex items-center gap-2">
+                            <span className="font-semibold text-slate-400">{opt.label_opsi}.</span>
+                            <span>{opt.teks_opsi}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  ) : q.jenis_soal === 'essai' ? (
+                    <div className="mt-3 text-sm text-slate-600">
+                      <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Jenis: Essai</span>
                     </div>
-                  )}
+                  ) : null}
                   
                   <div className="mt-3 text-sm">
                     <span className="text-slate-500">Jawaban: </span>
-                    <span className="font-semibold text-emerald-600">{q.kunci_jawaban}</span>
+                    <span className="font-semibold text-emerald-600">
+                      {q.jenis_soal === 'pilihan_ganda_multiple' 
+                        ? JSON.stringify(JSON.parse(q.kunci_jawaban || '[]')).replace(/"/g, '').replace(/[\[\]]/g, '')
+                        : q.jenis_soal === 'essai'
+                        ? (q.kunci_jawaban || '').substring(0, 50) + (q.kunci_jawaban?.length > 50 ? '...' : '')
+                        : q.kunci_jawaban
+                      }
+                    </span>
                   </div>
                 </div>
 
@@ -322,100 +392,196 @@ export default function TeacherQuestionsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingQuestion ? 'Edit Soal' : 'Tambah Soal Baru'}
-        size="lg"
+        title={editingQuestion ? '✏️ Edit Soal' : '➕ Tambah Soal Baru'}
+        size="2xl"
       >
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* Step 1: Pilih Jenis Soal */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Jenis Soal</label>
-            <select
-              value={formData.jenis_soal}
-              onChange={(e) => setFormData({ ...formData, jenis_soal: e.target.value })}
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="pilihan_ganda">Pilihan Ganda</option>
-              <option value="benar_salah">Benar/Salah</option>
-              <option value="isian_singkat">Isian Singkat</option>
-            </select>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">1</span>
+              <label className="text-sm font-bold text-slate-900">Pilih Jenis Soal</label>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { value: 'pilihan_ganda', label: 'Pilihan\nGanda', icon: '○' },
+                { value: 'pilihan_ganda_multiple', label: 'Jawaban\n>1', icon: '☑' },
+                { value: 'essai', label: 'Essai', icon: '✎' },
+                { value: 'benar_salah', label: 'Benar/\nSalah', icon: '✓' },
+                { value: 'isian_singkat', label: 'Isian\nSingkat', icon: '→' },
+              ].map((type) => (
+                <button
+                  key={type.value}
+                  onClick={() => setFormData({ ...formData, jenis_soal: type.value })}
+                  className={`p-3 rounded-lg border-2 transition-all text-center font-semibold text-sm ${
+                    formData.jenis_soal === type.value
+                      ? 'border-purple-500 bg-purple-50 text-purple-900'
+                      : 'border-slate-200 bg-white hover:border-purple-300 text-slate-700'
+                  }`}
+                >
+                  <div className="text-2xl mb-1">{type.icon}</div>
+                  <div className="whitespace-pre-line text-xs leading-tight">{type.label}</div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Pertanyaan *</label>
+          {/* Step 2: Pertanyaan */}
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">2</span>
+              <label className="text-sm font-bold text-slate-900">Isi Pertanyaan *</label>
+            </div>
             <textarea
               value={formData.pertanyaan}
               onChange={(e) => setFormData({ ...formData, pertanyaan: e.target.value })}
               rows={3}
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-              placeholder="Tulis pertanyaan..."
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none bg-white"
+              placeholder="Tulis pertanyaan di sini..."
             />
+            <div className="flex justify-between mt-2">
+              <p className="text-xs text-slate-500">
+                {formData.pertanyaan.length} / 500 karakter
+              </p>
+              {!formData.pertanyaan.trim() && <p className="text-xs text-red-500">⚠️ Wajib diisi</p>}
+            </div>
           </div>
 
-          {formData.jenis_soal === 'pilihan_ganda' && (
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Pilihan Jawaban</label>
-              {formData.options.map((opt, idx) => (
-                <input
-                  key={idx}
-                  type="text"
-                  value={opt}
-                  onChange={(e) => {
-                    const newOptions = [...formData.options];
-                    newOptions[idx] = e.target.value;
-                    setFormData({ ...formData, options: newOptions });
-                  }}
-                  placeholder={`Opsi ${String.fromCharCode(65 + idx)}`}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 mb-2"
-                />
-              ))}
+          {/* Step 3: Conditional Fields */}
+          {formData.jenis_soal === 'pilihan_ganda' || formData.jenis_soal === 'pilihan_ganda_multiple' ? (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                <label className="text-sm font-bold text-slate-900">Pilihan Jawaban *</label>
+              </div>
+              <div className="space-y-3">
+                {formData.options.map((opt, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center font-bold text-purple-600 flex-shrink-0">
+                      {String.fromCharCode(65 + idx)}
+                    </div>
+                    <input
+                      type="text"
+                      value={opt}
+                      onChange={(e) => {
+                        const newOptions = [...formData.options];
+                        newOptions[idx] = e.target.value;
+                        setFormData({ ...formData, options: newOptions });
+                      }}
+                      placeholder={`Opsi ${String.fromCharCode(65 + idx)}`}
+                      className="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
+                    />
+                    {formData.options.length > 2 && (
+                      <button
+                        onClick={() => {
+                          const newOptions = formData.options.filter((_, i) => i !== idx);
+                          setFormData({ ...formData, options: newOptions });
+                        }}
+                        className="p-2 hover:bg-red-50 rounded text-red-600 font-bold hover:text-red-700"
+                        title="Hapus opsi"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
               <button
                 onClick={() => setFormData({ ...formData, options: [...formData.options, ''] })}
-                className="text-sm text-purple-600 hover:underline"
+                className="mt-3 text-sm text-purple-600 hover:text-purple-700 font-semibold hover:underline"
               >
                 + Tambah Opsi
               </button>
             </div>
-          )}
+          ) : null}
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Kunci Jawaban *</label>
+          {/* Step 3/4: Kunci Jawaban */}
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">
+                {formData.jenis_soal === 'pilihan_ganda' || formData.jenis_soal === 'pilihan_ganda_multiple' ? '4' : '3'}
+              </span>
+              <label className="text-sm font-bold text-slate-900">Kunci Jawaban *</label>
+            </div>
+
             {formData.jenis_soal === 'benar_salah' ? (
               <select
                 value={formData.kunci_jawaban}
                 onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
-                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
               >
-                <option value="">Pilih...</option>
-                <option value="Benar">Benar</option>
-                <option value="Salah">Salah</option>
+                <option value="">-- Pilih Jawaban --</option>
+                <option value="Benar">✓ Benar</option>
+                <option value="Salah">✗ Salah</option>
               </select>
+            ) : formData.jenis_soal === 'essai' ? (
+              <div className="space-y-3">
+                <textarea
+                  value={formData.kunci_jawaban}
+                  onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
+                  placeholder="Kata kunci utama (pisahkan dengan koma)&#10;Contoh: fotosintesis, cahaya, klorofil, air"
+                  rows={2}
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 resize-none bg-white"
+                />
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
+                  <p className="text-xs text-blue-900 font-semibold">💡 Tips:</p>
+                  <p className="text-xs text-blue-800">• Auto-graded 50% jika mengandung kata kunci ini</p>
+                  <p className="text-xs text-blue-800">• 50% sisanya untuk penilaian manual oleh Anda</p>
+                </div>
+              </div>
+            ) : formData.jenis_soal === 'pilihan_ganda_multiple' ? (
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  value={formData.kunci_jawaban}
+                  onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
+                  placeholder='Format: ["A","B","D"]'
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono text-sm bg-white"
+                />
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
+                  <p className="text-xs text-blue-900 font-semibold">💡 Tips:</p>
+                  <p className="text-xs text-blue-800">• Format: ["A","B","D"] - Minimum 2 jawaban benar</p>
+                  <p className="text-xs text-blue-800">• Siswa harus pilih SEMUA jawaban benar untuk skor penuh</p>
+                </div>
+              </div>
             ) : (
               <input
                 type="text"
                 value={formData.kunci_jawaban}
                 onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
-                placeholder={formData.jenis_soal === 'pilihan_ganda' ? 'Contoh: A' : 'Tulis jawaban...'}
-                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                placeholder={
+                  formData.jenis_soal === 'pilihan_ganda'
+                    ? 'Contoh: A'
+                    : 'Jawaban singkat yang tepat...'
+                }
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
               />
             )}
+            {!formData.kunci_jawaban.trim() && <p className="text-xs text-red-500 mt-2">⚠️ Wajib diisi</p>}
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Pembahasan (Opsional)</label>
+          {/* Pembahasan */}
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="bg-slate-400 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">+</span>
+              <label className="text-sm font-bold text-slate-900">Pembahasan (Opsional)</label>
+            </div>
             <textarea
               value={formData.pembahasan}
               onChange={(e) => setFormData({ ...formData, pembahasan: e.target.value })}
               rows={2}
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-              placeholder="Penjelasan jawaban..."
+              className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 resize-none bg-white"
+              placeholder="Penjelasan jawaban untuk siswa (ditampilkan setelah kuis selesai)..."
             />
           </div>
 
-          <div className="flex gap-3 pt-4">
-            <Button variant="outline" onClick={() => setModalOpen(false)} className="flex-1">
+          {/* Buttons */}
+          <div className="flex gap-3 pt-4 border-t border-slate-200">
+            <Button variant="outline" onClick={() => setModalOpen(false)} className="flex-1" size="lg">
               Batal
             </Button>
-            <Button variant="primary" onClick={handleSaveQuestion} className="flex-1">
-              {editingQuestion ? 'Update' : 'Simpan'}
+            <Button variant="primary" onClick={handleSaveQuestion} className="flex-1" size="lg">
+              {editingQuestion ? '✓ Update Soal' : '✓ Simpan Soal Baru'}
             </Button>
           </div>
         </div>
@@ -489,6 +655,11 @@ export default function TeacherQuestionsPage() {
               required
             >
               <option value="">-- Pilih Kuis --</option>
+              {teacherQuizzes.map((quiz) => (
+                <option key={quiz.id_kuis} value={quiz.id_kuis}>
+                  {quiz.judul} ({quiz.nama_kelas})
+                </option>
+              ))}
             </select>
             <p className="text-xs text-slate-500 mt-1">
               Pilih kuis yang akan ditambahkan soal dari file import

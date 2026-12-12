@@ -1,32 +1,131 @@
 import React, { useState } from 'react';
-import { GraduationCap, Search, Users, BookOpen } from 'lucide-react';
+import { GraduationCap, Search, Users, Plus, Edit2, Trash2 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
-import { adminAPI } from '../../utils/api';
+import { adminAPI, categoryAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
+import { toast } from '../../components/ui/Toast';
 
 export default function AdminClassesPage() {
   const [search, setSearch] = useState('');
   const [selectedClass, setSelectedClass] = useState(null);
   const [showMembersModal, setShowMembersModal] = useState(false);
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [editingClass, setEditingClass] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const { data: classesData, loading } = useApi(
+  const [formData, setFormData] = useState({
+    nama_kelas: '',
+    deskripsi: '',
+    kode_kelas: '',
+    id_pengajar: '',
+    id_kategori: '',
+  });
+
+  const { data: classesData, loading, refetch } = useApi(
     () => adminAPI.getAllClasses({ search }),
     [search]
   );
 
+  const { data: teachersData } = useApi(
+    () => adminAPI.getAllUsers({ role: 'teacher' }),
+    []
+  );
+
+  const { data: categoriesData } = useApi(() => categoryAPI.getAll({ limit: 50 }), []);
+
   const { data: membersData, loading: loadingMembers } = useApi(
-    () => selectedClass ? adminAPI.getClassMembers(selectedClass.id) : Promise.resolve({ data: [] }),
+    () => (selectedClass ? adminAPI.getClassMembers(selectedClass.id) : Promise.resolve({ data: [] })),
     [selectedClass],
     { enabled: !!selectedClass }
   );
 
-  const classes = classesData?.data?.classes || classesData?.classes || [];
-  const members = membersData?.data || membersData || [];
+  const classes = Array.isArray(classesData)
+    ? classesData
+    : classesData?.data?.classes || classesData?.classes || [];
+  const teachers = Array.isArray(teachersData)
+    ? teachersData
+    : teachersData?.data || [];
+  const categories = Array.isArray(categoriesData)
+    ? categoriesData
+    : categoriesData?.data?.categories || categoriesData?.categories || [];
+  const members = Array.isArray(membersData)
+    ? membersData
+    : membersData?.data || [];
 
   const handleOpenMembers = (cls) => {
     setSelectedClass(cls);
     setShowMembersModal(true);
+  };
+
+  const handleOpenCreate = () => {
+    setEditingClass(null);
+    setFormData({
+      nama_kelas: '',
+      deskripsi: '',
+      kode_kelas: '',
+      id_pengajar: teachers[0]?.id ? String(teachers[0].id) : '',
+      id_kategori: categories[0]?.id_kategori ? String(categories[0].id_kategori) : '',
+    });
+    setShowFormModal(true);
+  };
+
+  const handleOpenEdit = (cls) => {
+    setEditingClass(cls);
+    setFormData({
+      nama_kelas: cls.name || '',
+      deskripsi: cls.description || '',
+      kode_kelas: cls.code || '',
+      id_pengajar: cls.teacherId ? String(cls.teacherId) : '',
+      id_kategori: cls.categoryId ? String(cls.categoryId) : '',
+    });
+    setShowFormModal(true);
+  };
+
+  const handleSaveClass = async (e) => {
+    e.preventDefault();
+    if (!formData.nama_kelas.trim() || !formData.id_pengajar) {
+      toast.error('Nama kelas dan pengajar wajib diisi');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        nama_kelas: formData.nama_kelas.trim(),
+        deskripsi: formData.deskripsi.trim() || null,
+        kode_kelas: formData.kode_kelas.trim().toUpperCase() || undefined,
+        id_pengajar: parseInt(formData.id_pengajar, 10),
+        id_kategori: formData.id_kategori ? parseInt(formData.id_kategori, 10) : null,
+      };
+
+      if (editingClass) {
+        await adminAPI.updateClass(editingClass.id, payload);
+        toast.success('Kelas berhasil diupdate');
+      } else {
+        await adminAPI.createClass(payload);
+        toast.success('Kelas berhasil dibuat');
+      }
+      setShowFormModal(false);
+      refetch();
+    } catch (err) {
+      toast.error(err.data?.message || err.message || 'Gagal menyimpan kelas');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteClass = async (cls) => {
+    if (!window.confirm(`Yakin ingin menghapus kelas "${cls.name}"? Semua kuis di kelas ini akan terhapus.`)) {
+      return;
+    }
+    try {
+      await adminAPI.deleteClass(cls.id);
+      toast.success('Kelas berhasil dihapus');
+      refetch();
+    } catch (err) {
+      toast.error(err.data?.message || err.message || 'Gagal menghapus kelas');
+    }
   };
 
   if (loading) {
@@ -39,10 +138,13 @@ export default function AdminClassesPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <GraduationCap className="w-7 h-7 text-purple-600" />
-            Semua Kelas
+            Pengelolaan Kelas
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Lihat semua kelas dari semua pengajar</p>
+          <p className="text-sm text-slate-500 mt-1">Kelola semua kelas dan pengajar dalam sistem</p>
         </div>
+        <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreate}>
+          Tambah Kelas
+        </Button>
       </div>
 
       {/* Search */}
@@ -93,14 +195,31 @@ export default function AdminClassesPage() {
                     <td className="px-6 py-4 text-sm text-slate-600">{cls.memberCount || 0}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{cls.quizCount || 0}</td>
                     <td className="px-6 py-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        icon={Users}
-                        onClick={() => handleOpenMembers(cls)}
-                      >
-                        Lihat Anggota
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={Users}
+                          onClick={() => handleOpenMembers(cls)}
+                        >
+                          Anggota
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={Edit2}
+                          onClick={() => handleOpenEdit(cls)}
+                          title="Edit kelas"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={Trash2}
+                          onClick={() => handleDeleteClass(cls)}
+                          className="text-red-600 hover:bg-red-50"
+                          title="Hapus kelas"
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -112,9 +231,100 @@ export default function AdminClassesPage() {
         <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
           <GraduationCap className="w-16 h-16 text-slate-300 mx-auto mb-4" />
           <h3 className="text-lg font-bold text-slate-900 mb-2">Belum Ada Kelas</h3>
-          <p className="text-sm text-slate-500">Kelas akan muncul di sini setelah pengajar membuat kelas</p>
+          <p className="text-sm text-slate-500 mb-4">Buat kelas pertama atau tunggu pengajar membuat kelas</p>
+          <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreate}>
+            Tambah Kelas
+          </Button>
         </div>
       )}
+
+      {/* Create/Edit Class Modal */}
+      <Modal
+        isOpen={showFormModal}
+        onClose={() => setShowFormModal(false)}
+        title={editingClass ? 'Edit Kelas' : 'Tambah Kelas Baru'}
+        size="md"
+      >
+        <form onSubmit={handleSaveClass} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Nama Kelas *</label>
+            <input
+              type="text"
+              required
+              value={formData.nama_kelas}
+              onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
+              placeholder="Contoh: Matematika Kelas X-A"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Pengajar *</label>
+            <select
+              required
+              value={formData.id_pengajar}
+              onChange={(e) => setFormData({ ...formData, id_pengajar: e.target.value })}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            >
+              <option value="">-- Pilih Pengajar --</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name || t.nama} ({t.email})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Kategori</label>
+              <select
+                value={formData.id_kategori}
+                onChange={(e) => setFormData({ ...formData, id_kategori: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+              >
+                <option value="">-- Pilih Kategori --</option>
+                {categories.map((cat) => (
+                  <option key={cat.id_kategori} value={cat.id_kategori}>
+                    {cat.nama_kategori}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Kode Kelas</label>
+              <input
+                type="text"
+                value={formData.kode_kelas}
+                onChange={(e) => setFormData({ ...formData, kode_kelas: e.target.value.toUpperCase() })}
+                placeholder="Auto jika kosong"
+                maxLength={10}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono uppercase"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Deskripsi</label>
+            <textarea
+              rows={3}
+              value={formData.deskripsi}
+              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+              placeholder="Deskripsi singkat kelas..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowFormModal(false)} className="flex-1">
+              Batal
+            </Button>
+            <Button type="submit" variant="primary" isLoading={submitting} className="flex-1">
+              {editingClass ? 'Simpan Perubahan' : 'Buat Kelas'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Members Modal */}
       <Modal

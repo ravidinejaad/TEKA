@@ -31,15 +31,15 @@ export function generateQuestionTemplate() {
       '10'
     ],
     [
-      'Jelaskan perbedaan antara RAM dan ROM!',
-      'esai',
+      'Apa nama ibukota negara Indonesia?',
+      'isian_singkat',
       '',
       '',
       '',
       '',
       '',
-      '',
-      'RAM adalah memori volatile yang digunakan untuk menyimpan data sementara, sedangkan ROM adalah memori non-volatile yang menyimpan data permanen.',
+      'Jakarta',
+      'Ibukota negara Indonesia adalah Jakarta (harus sama dengan kunci jawaban).',
       '20'
     ],
     [
@@ -81,7 +81,7 @@ export function generateQuestionTemplate() {
     [''],
     ['Kolom yang wajib diisi:'],
     ['1. soal - Teks pertanyaan (wajib)'],
-    ['2. tipe - Jenis soal: pilihan_ganda, esai, atau benar_salah (wajib)'],
+    ['2. tipe - Jenis soal: pilihan_ganda, isian_singkat, atau benar_salah (wajib)'],
     ['3. poin - Poin soal (wajib, angka)'],
     [''],
     ['Kolom untuk pilihan ganda:'],
@@ -93,9 +93,10 @@ export function generateQuestionTemplate() {
     ['- opsi_b: Salah'],
     ['- jawaban_benar: A (untuk Benar) atau B (untuk Salah)'],
     [''],
-    ['Kolom untuk esai:'],
+    ['Kolom untuk isian_singkat:'],
     ['- Kosongkan kolom opsi'],
-    ['- pembahasan: Isi dengan contoh jawaban (opsional)'],
+    ['- jawaban_benar: Isi kunci jawaban singkat yang tepat (wajib, harus sesuai dengan jawaban siswa)'],
+    ['- pembahasan: Isi dengan penjelasan jawaban (opsional)'],
     [''],
     ['Tips:'],
     ['- Jangan ubah nama kolom header'],
@@ -142,8 +143,8 @@ export function parseQuestionFile(buffer) {
     }
 
     const tipe = row.tipe.toLowerCase().trim();
-    if (!['pilihan_ganda', 'esai', 'benar_salah'].includes(tipe)) {
-      throw new Error(`Baris ${lineNumber}: Tipe soal harus pilihan_ganda, esai, atau benar_salah`);
+    if (!['pilihan_ganda', 'isian_singkat', 'benar_salah'].includes(tipe)) {
+      throw new Error(`Baris ${lineNumber}: Tipe soal harus pilihan_ganda, isian_singkat, atau benar_salah`);
     }
 
     const poin = parseInt(row.poin);
@@ -204,10 +205,14 @@ export function parseQuestionFile(buffer) {
       question.jawaban_benar = jawaban;
     }
 
-    // Handle esai
-    if (tipe === 'esai') {
+    // Handle isian_singkat
+    if (tipe === 'isian_singkat') {
+      const jawaban = row.jawaban_benar ? row.jawaban_benar.toString().trim() : '';
+      if (!jawaban) {
+        throw new Error(`Baris ${lineNumber}: Kunci jawaban (jawaban_benar) wajib diisi untuk soal isian_singkat`);
+      }
       question.options = [];
-      question.jawaban_benar = null;
+      question.jawaban_benar = jawaban;
     }
 
     return question;

@@ -33,10 +33,12 @@ export default function QuizCard({ quiz, onStart, onView }) {
       <Card.Body className="flex-1 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-100 flex items-center gap-1">
-              <GraduationCap className="w-3.5 h-3.5" />
-              {quiz.nama_kelas || 'Kelas Umum'}
-            </span>
+            {quiz.nama_kelas ? (
+              <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-100 flex items-center gap-1">
+                <GraduationCap className="w-3.5 h-3.5" />
+                {quiz.nama_kelas}
+              </span>
+            ) : <span />}
             {getStatusBadge(quiz.status)}
           </div>
 

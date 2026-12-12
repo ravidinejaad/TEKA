@@ -143,13 +143,25 @@ export async function getTeacherQuizzes(req, res) {
     const quizzes = await query(
       `SELECT 
         q.id_kuis,
+        q.id_kelas,
         q.judul,
         q.deskripsi,
         q.status,
         q.durasi_menit,
+        q.waktu_mulai,
+        q.waktu_selesai,
+        q.bisa_coba_ulang,
+        q.tampilkan_jawaban,
+        q.tampilkan_pembahasan,
+        q.memerlukan_kode,
+        q.kode_akses,
+        q.acak_soal,
+        q.acak_opsi,
         q.created_at,
         c.nama_kelas,
-        COUNT(DISTINCT qq.id_soal) as jumlah_soal
+        COUNT(DISTINCT qq.id_soal) as jumlah_soal,
+        COUNT(DISTINCT qq.id_soal) as questionCount,
+        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis) as attemptCount
        FROM quizzes q
        JOIN classes c ON q.id_kelas = c.id_kelas
        LEFT JOIN quiz_questions qq ON q.id_kuis = qq.id_kuis
@@ -270,13 +282,17 @@ export async function createQuiz(req, res) {
       bisa_coba_ulang,
       tampilkan_jawaban,
       tampilkan_pembahasan,
+      memerlukan_kode,
+      kode_akses,
+      acak_soal,
+      acak_opsi,
       questions
     } = req.body;
 
     // Convert datetime-local to MySQL format
     const formatDateTime = (dateStr) => {
       if (!dateStr) return null;
-      return dateStr.replace('T', ' ');
+      return String(dateStr).slice(0, 19).replace('T', ' ');
     };
 
     const classData = await queryOne(
@@ -291,22 +307,31 @@ export async function createQuiz(req, res) {
       });
     }
 
+    const finalKodeAkses = memerlukan_kode
+      ? (kode_akses && String(kode_akses).trim() ? String(kode_akses).trim().toUpperCase() : generateRandomCode(6))
+      : null;
+
     const quizId = await transaction(async (connection) => {
       const [quizResult] = await connection.execute(
         `INSERT INTO quizzes 
          (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, 
-          status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan) 
-         VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
+          status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan,
+          memerlukan_kode, kode_akses, acak_soal, acak_opsi) 
+         VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?)`,
         [
           id_kelas,
           judul,
           deskripsi || null,
-          durasi_menit,
+          durasi_menit || 30,
           formatDateTime(waktu_mulai),
           formatDateTime(waktu_selesai),
-          bisa_coba_ulang || false,
-          tampilkan_jawaban || false,
-          tampilkan_pembahasan || false
+          bisa_coba_ulang ? 1 : 0,
+          tampilkan_jawaban ? 1 : 0,
+          tampilkan_pembahasan ? 1 : 0,
+          memerlukan_kode ? 1 : 0,
+          finalKodeAkses,
+          acak_soal ? 1 : 0,
+          acak_opsi ? 1 : 0
         ]
       );
 

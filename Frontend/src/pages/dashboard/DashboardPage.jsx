@@ -238,7 +238,7 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <Badge variant="primary" size="sm">
-                        {c.kode_kelas}
+                        {c.nama_kategori || 'Kelas'}
                       </Badge>
                       <span className="text-[11px] text-slate-400">
                         {c.jumlah_anggota || c.members_count || '—'} Anggota

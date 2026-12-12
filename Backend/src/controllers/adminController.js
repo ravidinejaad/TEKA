@@ -1,4 +1,6 @@
-import { query, queryOne } from '../database/connection.js';
+import { query, queryOne, transaction } from '../database/connection.js';
+import bcrypt from 'bcryptjs';
+import { generateRandomCode } from '../utils/stringUtils.js';
 
 // Get system analytics (admin only)
 export async function getSystemAnalytics(req, res) {
@@ -377,15 +379,19 @@ export async function deleteUser(req, res) {
       });
     }
 
-    // Prevent deleting yourself
-    if (parseInt(id) === req.user.id_user) {
+    // Prevent deleting the currently logged-in admin account
+    if (parseInt(id, 10) === parseInt(req.user.id_user, 10)) {
       return res.status(400).json({
         success: false,
-        message: 'Anda tidak dapat menghapus akun Anda sendiri',
+        message: 'Tidak dapat menghapus akun yang sedang login',
       });
     }
 
-    await query(`DELETE FROM users WHERE id_user = ?`, [id]);
+    // Delete dependent classes first (FK ON DELETE RESTRICT) then delete user inside a transaction
+    await transaction(async (connection) => {
+      await connection.execute(`DELETE FROM classes WHERE id_pengajar = ?`, [id]);
+      await connection.execute(`DELETE FROM users WHERE id_user = ?`, [id]);
+    });
 
     res.json({
       success: true,
@@ -596,13 +602,12 @@ export async function createUser(req, res) {
     }
 
     // Hash password
-    const bcrypt = await import('bcryptjs');
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Insert user
     const result = await query(
       'INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, ?)',
-      [nama, email, hashedPassword, role]
+      [nama.trim(), email.trim(), hashedPassword, role]
     );
 
     res.status(201).json({
@@ -671,7 +676,6 @@ export async function updateUser(req, res) {
     }
 
     if (password) {
-      const bcrypt = await import('bcryptjs');
       const hashedPassword = await bcrypt.hash(password, 10);
       updates.push('password_hash = ?');
       values.push(hashedPassword);
@@ -684,7 +688,7 @@ export async function updateUser(req, res) {
 
     if (status_aktif !== undefined) {
       updates.push('status_aktif = ?');
-      values.push(status_aktif);
+      values.push(status_aktif ? 1 : 0);
     }
 
     if (updates.length === 0) {
@@ -701,7 +705,7 @@ export async function updateUser(req, res) {
     );
 
     const updatedUser = await queryOne(
-      'SELECT id_user as id, nama, email, role, status_aktif FROM users WHERE id_user = ?',
+      'SELECT id_user as id, nama as name, nama, email, role, status_aktif FROM users WHERE id_user = ?',
       [id]
     );
 
@@ -764,6 +768,9 @@ export async function getAllQuizzes(req, res) {
         q.durasi_menit,
         q.waktu_mulai,
         q.waktu_selesai,
+        q.bisa_coba_ulang,
+        q.tampilkan_jawaban,
+        q.tampilkan_pembahasan,
         q.created_at as createdAt,
         c.id_kelas as classId,
         c.nama_kelas as className,
@@ -807,22 +814,40 @@ export async function createClass(req, res) {
   try {
     const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
 
-    if (!nama_kelas || !id_pengajar) {
+    if (!nama_kelas || !nama_kelas.trim() || !id_pengajar) {
       return res.status(400).json({
         success: false,
         message: 'Nama kelas dan pengajar wajib diisi'
       });
     }
 
+    let finalCode = kode_kelas ? String(kode_kelas).trim().toUpperCase() : '';
+    if (!finalCode) {
+      let isUnique = false;
+      while (!isUnique) {
+        finalCode = generateRandomCode(6);
+        const existing = await queryOne('SELECT id_kelas FROM classes WHERE kode_kelas = ?', [finalCode]);
+        if (!existing) isUnique = true;
+      }
+    } else {
+      const existing = await queryOne('SELECT id_kelas FROM classes WHERE kode_kelas = ?', [finalCode]);
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: 'Kode kelas sudah digunakan'
+        });
+      }
+    }
+
     const result = await query(
       'INSERT INTO classes (nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar) VALUES (?, ?, ?, ?, ?)',
-      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar]
+      [nama_kelas.trim(), deskripsi || null, finalCode, id_kategori || null, id_pengajar]
     );
 
     res.status(201).json({
       success: true,
       message: 'Kelas berhasil dibuat',
-      data: { id_kelas: result.insertId, ...req.body }
+      data: { id_kelas: result.insertId, nama_kelas: nama_kelas.trim(), kode_kelas: finalCode, deskripsi: deskripsi || null, id_kategori: id_kategori || null, id_pengajar }
     });
   } catch (error) {
     console.error('Create class error:', error);
@@ -839,10 +864,49 @@ export async function updateClass(req, res) {
     const { id } = req.params;
     const { nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar } = req.body;
 
-    await query(
-      'UPDATE classes SET nama_kelas = ?, deskripsi = ?, kode_kelas = ?, id_kategori = ?, id_pengajar = ? WHERE id_kelas = ?',
-      [nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar, id]
-    );
+    const existing = await queryOne('SELECT * FROM classes WHERE id_kelas = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kelas tidak ditemukan'
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (nama_kelas !== undefined) {
+      updates.push('nama_kelas = ?');
+      values.push(nama_kelas.trim());
+    }
+    if (deskripsi !== undefined) {
+      updates.push('deskripsi = ?');
+      values.push(deskripsi || null);
+    }
+    if (kode_kelas !== undefined && String(kode_kelas).trim()) {
+      const codeUpper = String(kode_kelas).trim().toUpperCase();
+      const dup = await queryOne('SELECT id_kelas FROM classes WHERE kode_kelas = ? AND id_kelas != ?', [codeUpper, id]);
+      if (dup) {
+        return res.status(409).json({ success: false, message: 'Kode kelas sudah digunakan' });
+      }
+      updates.push('kode_kelas = ?');
+      values.push(codeUpper);
+    }
+    if (id_kategori !== undefined) {
+      updates.push('id_kategori = ?');
+      values.push(id_kategori || null);
+    }
+    if (id_pengajar !== undefined) {
+      updates.push('id_pengajar = ?');
+      values.push(id_pengajar);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ success: false, message: 'Tidak ada data yang diupdate' });
+    }
+
+    values.push(id);
+    await query(`UPDATE classes SET ${updates.join(', ')} WHERE id_kelas = ?`, values);
 
     res.json({
       success: true,
@@ -862,6 +926,14 @@ export async function deleteClass(req, res) {
   try {
     const { id } = req.params;
 
+    const existing = await queryOne('SELECT id_kelas FROM classes WHERE id_kelas = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kelas tidak ditemukan'
+      });
+    }
+
     await query('DELETE FROM classes WHERE id_kelas = ?', [id]);
 
     res.json({
@@ -879,6 +951,13 @@ export async function deleteClass(req, res) {
 }
 
 // Admin CRUD for Quizzes
+const formatMySQLDateTime = (val) => {
+  if (!val) return null;
+  const s = String(val);
+  if (s.includes('T')) return s.slice(0, 19).replace('T', ' ');
+  return s;
+};
+
 export async function createQuiz(req, res) {
   try {
     const {
@@ -888,10 +967,13 @@ export async function createQuiz(req, res) {
       durasi_menit,
       waktu_mulai,
       waktu_selesai,
-      status = 'draft'
+      status = 'draft',
+      bisa_coba_ulang = false,
+      tampilkan_jawaban = false,
+      tampilkan_pembahasan = false
     } = req.body;
 
-    if (!id_kelas || !judul) {
+    if (!id_kelas || !judul || !judul.trim()) {
       return res.status(400).json({
         success: false,
         message: 'ID kelas dan judul wajib diisi'
@@ -899,9 +981,20 @@ export async function createQuiz(req, res) {
     }
 
     const result = await query(
-      `INSERT INTO quizzes (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status]
+      `INSERT INTO quizzes (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id_kelas,
+        judul.trim(),
+        deskripsi || null,
+        durasi_menit || 30,
+        formatMySQLDateTime(waktu_mulai),
+        formatMySQLDateTime(waktu_selesai),
+        status,
+        bisa_coba_ulang ? 1 : 0,
+        tampilkan_jawaban ? 1 : 0,
+        tampilkan_pembahasan ? 1 : 0
+      ]
     );
 
     res.status(201).json({
@@ -929,16 +1022,40 @@ export async function updateQuiz(req, res) {
       durasi_menit,
       waktu_mulai,
       waktu_selesai,
-      status
+      status,
+      bisa_coba_ulang,
+      tampilkan_jawaban,
+      tampilkan_pembahasan
     } = req.body;
 
-    await query(
-      `UPDATE quizzes 
-       SET id_kelas = ?, judul = ?, deskripsi = ?, durasi_menit = ?, 
-           waktu_mulai = ?, waktu_selesai = ?, status = ?
-       WHERE id_kuis = ?`,
-      [id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, id]
-    );
+    const existing = await queryOne('SELECT id_kuis FROM quizzes WHERE id_kuis = ?', [id]);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kuis tidak ditemukan'
+      });
+    }
+
+    const updates = [];
+    const values = [];
+
+    if (id_kelas !== undefined) { updates.push('id_kelas = ?'); values.push(id_kelas); }
+    if (judul !== undefined) { updates.push('judul = ?'); values.push(judul.trim()); }
+    if (deskripsi !== undefined) { updates.push('deskripsi = ?'); values.push(deskripsi || null); }
+    if (durasi_menit !== undefined) { updates.push('durasi_menit = ?'); values.push(durasi_menit); }
+    if (waktu_mulai !== undefined) { updates.push('waktu_mulai = ?'); values.push(formatMySQLDateTime(waktu_mulai)); }
+    if (waktu_selesai !== undefined) { updates.push('waktu_selesai = ?'); values.push(formatMySQLDateTime(waktu_selesai)); }
+    if (status !== undefined) { updates.push('status = ?'); values.push(status); }
+    if (bisa_coba_ulang !== undefined) { updates.push('bisa_coba_ulang = ?'); values.push(bisa_coba_ulang ? 1 : 0); }
+    if (tampilkan_jawaban !== undefined) { updates.push('tampilkan_jawaban = ?'); values.push(tampilkan_jawaban ? 1 : 0); }
+    if (tampilkan_pembahasan !== undefined) { updates.push('tampilkan_pembahasan = ?'); values.push(tampilkan_pembahasan ? 1 : 0); }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ success: false, message: 'Tidak ada data yang diupdate' });
+    }
+
+    values.push(id);
+    await query(`UPDATE quizzes SET ${updates.join(', ')} WHERE id_kuis = ?`, values);
 
     res.json({
       success: true,
@@ -1049,6 +1166,7 @@ export async function getAllClasses(req, res) {
         c.nama_kelas as name,
         c.kode_kelas as code,
         c.deskripsi as description,
+        c.id_kategori as categoryId,
         c.created_at as createdAt,
         u.id_user as teacherId,
         u.nama as teacherName,

@@ -155,14 +155,13 @@ export default function ClassDetailPage() {
       <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-2xl p-8 text-white shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex-1">
-            <div className="flex items-center gap-3 mb-3">
-              <span className="font-mono text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg">
-                {classInfo.kode_kelas}
-              </span>
-              <Badge variant="light" size="sm">
-                {classInfo.nama_kategori || 'Umum'}
-              </Badge>
-            </div>
+            {classInfo.nama_kategori && (
+              <div className="flex items-center gap-3 mb-3">
+                <Badge variant="light" size="sm">
+                  {classInfo.nama_kategori}
+                </Badge>
+              </div>
+            )}
             <h1 className="text-3xl font-extrabold mb-2">{classInfo.nama_kelas}</h1>
             <p className="text-purple-100 text-sm max-w-2xl">
               {classInfo.deskripsi || 'Tidak ada deskripsi'}

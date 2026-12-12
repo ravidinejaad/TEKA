@@ -151,27 +151,35 @@ export default function ClassesPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200 flex items-center gap-1">
-                      {cls.kode_kelas}
+                  {isTeacher && cls.kode_kelas ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200 flex items-center gap-1">
+                        {cls.kode_kelas}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleCopyCode(cls.kode_kelas, e)}
+                        className="p-1 text-slate-400 hover:text-purple-600 transition-colors"
+                        title="Salin Kode Kelas"
+                      >
+                        {copiedCode === cls.kode_kelas ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+                      Kelas Aktif
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCopyCode(cls.kode_kelas, e)}
-                      className="p-1 text-slate-400 hover:text-purple-600 transition-colors"
-                      title="Salin Kode Kelas"
-                    >
-                      {copiedCode === cls.kode_kelas ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  </div>
+                  )}
 
-                  <Badge variant="secondary" size="sm">
-                    {cls.kategori || cls.nama_kategori || 'Umum'}
-                  </Badge>
+                  {(cls.kategori || cls.nama_kategori) && (
+                    <Badge variant="secondary" size="sm">
+                      {cls.kategori || cls.nama_kategori}
+                    </Badge>
+                  )}
                 </div>
 
                 <h3 className="font-bold text-slate-900 text-lg group-hover:text-purple-600 transition-colors mb-2">

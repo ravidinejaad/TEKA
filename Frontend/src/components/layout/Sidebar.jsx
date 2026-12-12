@@ -1,6 +1,7 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { notificationAPI } from '../../utils/api';
 import { getInitials } from '../../utils/helpers';
 import {
   LayoutDashboard,
@@ -10,15 +11,27 @@ import {
   User,
   LogOut,
   Users,
-  FolderTree,
-  BarChart3,
-  Settings,
+  Bell,
 } from 'lucide-react';
 
 export default function Sidebar({ onCloseMobile }) {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const isTeacher = user?.role === 'teacher';
   const isAdmin = user?.role === 'admin';
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    // Fetch unread notification count
+    notificationAPI
+      .getUnreadCount()
+      .then((res) => {
+        if (res?.data?.unread_count !== undefined) {
+          setUnreadCount(res.data.unread_count);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Different menu items based on role
   const getNavItems = () => {
@@ -157,6 +170,29 @@ export default function Sidebar({ onCloseMobile }) {
               );
             })}
           </nav>
+        </div>
+
+        {/* Notification Button */}
+        <div className="space-y-1.5">
+          <div className="px-3 py-1 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+            Lainnya
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/notifications');
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all bg-slate-100 hover:bg-purple-50 text-slate-800 hover:text-purple-700 border border-slate-200 hover:border-purple-300 shadow-sm"
+          >
+            <Bell className="w-4 h-4 shrink-0 text-slate-600" />
+            <span className="flex-1 text-left">Notifikasi</span>
+            {unreadCount > 0 && (
+              <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-extrabold rounded-full min-w-[20px] text-center">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 

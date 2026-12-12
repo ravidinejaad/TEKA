@@ -15,7 +15,8 @@ import {
   Eye,
   EyeOff,
   Copy,
-  CheckCircle
+  CheckCircle,
+  BarChart3
 } from 'lucide-react';
 import { toast } from '../../components/ui/Toast';
 
@@ -261,7 +262,15 @@ export default function TeacherClassDetailPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => navigate(`/teacher/quiz/${quiz.id_kuis}/results`)}
+                      icon={BarChart3}
+                    >
+                      Lihat Nilai
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"

@@ -1,0 +1,325 @@
+TESTING SCENARIOS - TEACHER INTERFACE IMPROVEMENTS
+===================================================
+
+Scenario 1: Teacher Creates Multiple Choice Question
+----------------------------------------------------
+
+Steps:
+1. Login as Teacher
+2. Navigate to "Bank Soal" (Teacher menu)
+3. Click "Tambah Soal Baru"
+4. Modal opens with card selection:
+   ○ Pilihan Ganda
+   ☑ Jawaban >1          ← SELECT THIS
+   ✎ Essai
+   ✓ Benar/Salah
+   → Isian Singkat
+
+5. Card highlights with purple border and background
+6. Form shows "Pilihan Jawaban" section below
+7. Enter Question: "Metode reproduksi aseksual meliputi..."
+8. Enter Options:
+   A: Mitosis
+   B: Meiosis
+   C: Budding
+   D: Binary Fission
+9. Enter Kunci Jawaban: ["A","C","D"]
+10. Click "Simpan"
+
+Expected Result:
+✅ Question saved to database
+✅ multiple_choice field = true
+✅ jenis_soal = "pilihan_ganda_multiple"
+✅ Toast: "Soal berhasil dibuat"
+✅ Question appears in list with badge "Jawaban >1"
+
+---
+
+Scenario 2: Teacher Creates Essay Question
+-------------------------------------------
+
+Steps:
+1. Click "Tambah Soal Baru"
+2. Select card: ✎ Essai
+3. Card highlights, form updates
+4. Form shows textarea in "Kunci Jawaban" section
+5. Enter Question: "Jelaskan proses fotosintesis"
+6. Enter Kunci Jawaban: "fotosintesis, cahaya, klorofil, air, glukosa"
+7. Enter Pembahasan (optional): "Fotosintesis adalah proses..."
+8. Click "Simpan"
+
+Expected Result:
+✅ Question saved to database
+✅ jenis_soal = "essai"
+✅ kunci_jawaban = "fotosintesis, cahaya, klorofil, air, glukosa"
+✅ Toast: "Soal berhasil dibuat"
+✅ Question appears with badge "Essai"
+✅ Keywords preview showing first 50 chars
+
+---
+
+Scenario 3: Validation - Multiple Choice Format Error
+-----------------------------------------------------
+
+Steps:
+1. Click "Tambah Soal Baru"
+2. Select "Jawaban >1"
+3. Enter question and options
+4. Enter Kunci Jawaban (WRONG FORMAT): A,B,D   ← Missing JSON brackets
+5. Click "Simpan"
+
+Expected Result:
+❌ Toast error: "Format jawaban harus array JSON: ["A","B","D"]"
+❌ Form remains open
+❌ Data not saved
+
+---
+
+Scenario 4: Validation - Multiple Choice Too Few Answers
+-------------------------------------------------------
+
+Steps:
+1. Click "Tambah Soal Baru"
+2. Select "Jawaban >1"
+3. Enter question and options
+4. Enter Kunci Jawaban: ["A"]   ← Only 1 answer
+5. Click "Simpan"
+
+Expected Result:
+❌ Toast error: "Minimal 2 jawaban benar untuk pilihan ganda berganda"
+❌ Form remains open
+❌ Data not saved
+
+---
+
+Scenario 5: Validation - Essai Keywords Too Short
+-------------------------------------------------
+
+Steps:
+1. Click "Tambah Soal Baru"
+2. Select "Essai"
+3. Enter question
+4. Enter Kunci Jawaban: "abc"   ← Too short
+5. Click "Simpan"
+
+Expected Result:
+❌ Toast error: "Kunci jawaban essai minimal 5 karakter (keywords)"
+❌ Form remains open
+❌ Data not saved
+
+---
+
+Scenario 6: Student Takes Multiple Choice Question
+-------------------------------------------------
+
+Steps:
+1. Student opens Quiz containing multiple choice question
+2. Question displays with checkboxes (not radio buttons)
+3. Question text shows badge: "Pilihan Ganda (Bisa Pilih Lebih Dari 1)"
+4. Student selects options A and C (both must be selected)
+5. Click "Simpan Jawaban"
+6. Answer saved as: ["A","C"]
+
+Expected Result:
+✅ Answer stored as JSON array
+✅ Checkboxes can select multiple
+✅ Tab switch detection still works
+✅ Answer auto-saves
+
+---
+
+Scenario 7: Grading - Multiple Choice Answer
+--------------------------------------------
+
+Question Setup:
+- Kunci Jawaban: ["A","C","D"]
+- Student Selected: ["A","C","D"]
+
+Steps:
+1. Quiz submitted
+2. System grades answer
+3. gradeAnswer() called with:
+   - studentAnswer: ["A","C","D"]
+   - correctAnswer: ["A","C","D"]
+   - questionType: "pilihan_ganda_multiple"
+4. Scoring logic (AND):
+   - All student answers in correct list? YES
+   - Selected any wrong answer? NO
+   - Result: CORRECT ✓
+
+Expected Result:
+✅ Score: 100% (or full bobot)
+✅ is_benar = true
+✅ poin = full weight
+
+---
+
+Scenario 8: Grading - Multiple Choice Partial Wrong
+---------------------------------------------------
+
+Question Setup:
+- Kunci Jawaban: ["A","C","D"]
+- Student Selected: ["A","B","C"]
+
+Steps:
+1. Quiz submitted
+2. gradeAnswer() checks:
+   - Student answer includes B which is NOT in correct answers
+   - Result: NOT ALL CORRECT
+
+Expected Result:
+❌ Score: 0% (AND logic - must be exact)
+❌ is_benar = false
+❌ poin = 0
+
+---
+
+Scenario 9: Grading - Essay Question
+------------------------------------
+
+Question Setup:
+- Kunci Jawaban: "fotosintesis, cahaya, klorofil, air"
+- Student Answer: "Fotosintesis adalah proses membutuhkan cahaya dan klorofil..."
+
+Steps:
+1. Quiz submitted
+2. gradeAnswer() checks for keywords:
+   - "fotosintesis" found ✓
+   - "cahaya" found ✓
+   - "klorofil" found ✓
+   - "air" NOT found ✗
+3. Matched: 3/4 keywords (75% >= 50%)
+
+Expected Result:
+✅ Auto-grade: PASSED (50% score awarded)
+✅ is_benar = true
+✅ poin = 50% of weight
+✅ Flagged for teacher manual review (50% remaining)
+
+---
+
+Scenario 10: Question Bank Filter by Type
+-----------------------------------------
+
+Steps:
+1. In "Bank Soal", scroll to filter dropdown
+2. Options:
+   - All Jenis
+   - Pilihan Ganda
+   - Jawaban >1        ← NEW
+   - Essai             ← NEW
+   - Benar/Salah
+   - Isian Singkat
+3. Select "Essai"
+4. List refreshes
+
+Expected Result:
+✅ Only essay questions display
+✅ Each shows badge "Essai"
+✅ Keywords preview in display
+✅ Other types hidden
+
+---
+
+Scenario 11: Edit Multiple Choice Question
+-------------------------------------------
+
+Steps:
+1. In "Bank Soal", click Edit on multiple choice question
+2. Modal opens
+3. Card "Jawaban >1" is pre-selected (highlighted)
+4. Form shows saved options
+5. JSON array appears in Kunci Jawaban: ["A","C","D"]
+6. Modify to add new option E
+7. Update Kunci Jawaban: ["A","C","D","E"]
+8. Click "Update"
+
+Expected Result:
+✅ Question updated in database
+✅ New option saved
+✅ multiple_choice still = true
+✅ Toast: "Soal berhasil diupdate"
+
+---
+
+Scenario 12: Edit Essay Question
+--------------------------------
+
+Steps:
+1. In "Bank Soal", click Edit on essay question
+2. Modal opens
+3. Card "Essai" is pre-selected
+4. Kunci Jawaban shows in textarea
+5. Modify keywords
+6. Click "Update"
+
+Expected Result:
+✅ Keywords updated
+✅ jenis_soal remains "essai"
+✅ Toast: "Soal berhasil diupdate"
+
+---
+
+Scenario 13: Responsive Design Test
+-----------------------------------
+
+Steps on Mobile (375px width):
+1. Click "Tambah Soal Baru"
+2. Card selection shows:
+   - 2 columns (not 3)
+   - Cards responsive and readable
+   - Text not cut off
+   - Touch-friendly size
+
+Steps on Tablet (768px width):
+1. Card selection shows 3 columns
+2. Good spacing between cards
+
+Steps on Desktop (1920px width):
+1. Card selection shows 3 columns
+2. Optimal layout
+
+Expected Result:
+✅ Cards align properly on all screen sizes
+✅ No horizontal scroll needed
+✅ Touch-friendly on mobile
+✅ Text readable everywhere
+
+---
+
+QUICK PASS/FAIL CHECKLIST:
+===========================
+
+UI/UX:
+☐ Card selection visible and clickable
+☐ 5 cards with icons show correctly
+☐ Selected card highlights with purple
+☐ Conditional fields appear/disappear correctly
+☐ Form responsive on all screen sizes
+
+Form Validation:
+☐ Essai: Rejects < 5 characters
+☐ Multiple Choice: Rejects non-JSON format
+☐ Multiple Choice: Rejects < 2 answers
+☐ Multiple Choice: Rejects lowercase letters
+☐ Error messages clear and helpful
+
+Database:
+☐ Questions save with correct jenis_soal
+☐ multiple_choice field populated correctly
+☐ Options saved for both choice types
+☐ Keywords saved for essai
+
+Scoring:
+☐ Multiple choice: AND logic works
+☐ Essai: 50% auto-grade on keyword match
+☐ Other types: 100% score when correct
+
+Questions Bank:
+☐ Filter by type works
+☐ Badges display correctly
+☐ Edit/Delete works for new types
+☐ Preview shows appropriate info
+
+Overall: 🟢 PASS / 🔴 FAIL
+

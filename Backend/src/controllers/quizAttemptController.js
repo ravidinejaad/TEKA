@@ -94,11 +94,17 @@ export async function startQuizAttempt(req, res) {
 
       const questionsWithOptions = [];
       for (const q of questions) {
-        if (q.jenis_soal === 'pilihan_ganda') {
-          const options = await query(
+        if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'benar_salah') {
+          let options = await query(
             'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
             [q.id_soal]
           );
+          if ((!options || options.length === 0) && q.jenis_soal === 'benar_salah') {
+            options = [
+              { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+              { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
+            ];
+          }
           questionsWithOptions.push({ ...q, options: options || [] });
         } else {
           questionsWithOptions.push({ ...q, options: [] });
@@ -155,14 +161,20 @@ export async function startQuizAttempt(req, res) {
       [id_kuis]
     );
 
-    // Get options for multiple choice questions
+    // Get options for multiple choice & true/false questions
     const questionsWithOptions = [];
     for (const q of questions) {
-      if (q.jenis_soal === 'pilihan_ganda') {
-        const options = await query(
+      if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'benar_salah') {
+        let options = await query(
           'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
           [q.id_soal]
         );
+        if ((!options || options.length === 0) && q.jenis_soal === 'benar_salah') {
+          options = [
+            { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+            { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
+          ];
+        }
         questionsWithOptions.push({ ...q, options: options || [] });
       } else {
         questionsWithOptions.push({ ...q, options: [] });
@@ -239,11 +251,17 @@ export async function getCurrentAttempt(req, res) {
     const questionsWithData = await Promise.all(
       questions.map(async (q) => {
         let options = [];
-        if (q.jenis_soal === 'pilihan_ganda') {
+        if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'benar_salah') {
           options = await query(
             'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
             [q.id_soal]
           );
+          if ((!options || options.length === 0) && q.jenis_soal === 'benar_salah') {
+            options = [
+              { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+              { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
+            ];
+          }
         }
 
         const studentAnswer = await queryOne(
@@ -413,18 +431,6 @@ export async function submitQuiz(req, res) {
 // Grade quiz helper
 async function gradeQuiz(attemptId) {
   try {
-    // Get attempt with quiz details
-    const attempt = await queryOne(
-      `SELECT qa.id_percobaan, qa.id_kuis, qq.id_soal, qq.bobot, q.jenis_soal, q.kunci_jawaban
-       FROM quiz_attempts qa
-       JOIN quiz_questions qq ON qq.id_kuis = qa.id_kuis
-       JOIN questions q ON q.id_soal = qq.id_soal
-       WHERE qa.id_percobaan = ?`,
-      [attemptId]
-    );
-
-    if (!attempt) return;
-
     // Get all questions in quiz
     const questions = await query(
       `SELECT qq.id_soal, qq.bobot, q.jenis_soal, q.kunci_jawaban
@@ -450,14 +456,28 @@ async function gradeQuiz(attemptId) {
       let poin = 0;
 
       if (studentAnswer) {
+        const options = await query(
+          'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ?',
+          [question.id_soal]
+        );
+
         isCorrect = gradeAnswer(
           studentAnswer.jawaban,
           question.kunci_jawaban,
-          question.jenis_soal
+          question.jenis_soal,
+          options || []
         );
 
+        // Calculate points
+        const baseWeight = parseFloat(question.bobot);
+        
         if (isCorrect) {
-          poin = parseFloat(question.bobot);
+          // For essai, 50% auto-grade + 50% manual
+          if (question.jenis_soal === 'essai') {
+            poin = baseWeight * 0.5; // Only 50% for auto-graded essai
+          } else {
+            poin = baseWeight; // 100% for other types
+          }
           totalScore += poin;
         }
 
@@ -483,11 +503,66 @@ async function gradeQuiz(attemptId) {
 }
 
 // Grade individual answer
-function gradeAnswer(studentAnswer, correctAnswer, questionType) {
-  switch (questionType) {
-    case 'pilihan_ganda':
-      return studentAnswer === correctAnswer;
+function gradeAnswer(studentAnswer, correctAnswer, questionType, options = []) {
+  if (studentAnswer === undefined || studentAnswer === null || correctAnswer === undefined || correctAnswer === null) {
+    return false;
+  }
 
+  const sAns = String(studentAnswer).trim();
+  const cAns = String(correctAnswer).trim();
+  const sAnsLower = sAns.toLowerCase();
+  const cAnsLower = cAns.toLowerCase();
+
+  // Try direct string match first
+  if (sAnsLower === cAnsLower) return true;
+
+  // Handle pilihan_ganda_multiple (JSON array format)
+  if (questionType === 'pilihan_ganda_multiple') {
+    try {
+      const studentAnswers = Array.isArray(JSON.parse(sAns)) 
+        ? JSON.parse(sAns).map(a => String(a).trim().toUpperCase())
+        : [sAns.toUpperCase()];
+      
+      const correctAnswers = Array.isArray(JSON.parse(cAns))
+        ? JSON.parse(cAns).map(a => String(a).trim().toUpperCase())
+        : [cAns.toUpperCase()];
+
+      // ALL student answers must be in correct answers (AND logic)
+      return studentAnswers.every(ans => correctAnswers.includes(ans)) && studentAnswers.length > 0;
+    } catch (e) {
+      // If JSON parsing fails, treat as single answer
+      return sAnsLower === cAnsLower;
+    }
+  }
+
+  // Handle essai (keyword matching for auto-grading)
+  if (questionType === 'essai') {
+    // Extract keywords from correct answer
+    const keywords = cAnsLower.split(',')
+      .map(k => k.trim())
+      .filter(k => k.length > 2);
+    
+    if (keywords.length === 0) return false;
+
+    // Check if student answer contains any keyword
+    const matchedKeywords = keywords.filter(keyword => 
+      sAnsLower.includes(keyword)
+    );
+
+    // Need at least 50% of keywords to match for auto-pass
+    return matchedKeywords.length >= (keywords.length / 2);
+  }
+
+  // Handle pilihan_ganda and benar_salah
+  if (options && options.length > 0 && (questionType === 'pilihan_ganda' || questionType === 'benar_salah')) {
+    const optByStudentLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === sAnsLower);
+    if (optByStudentLabel && String(optByStudentLabel.teks_opsi).trim().toLowerCase() === cAnsLower) return true;
+
+    const optByCorrectLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === cAnsLower);
+    if (optByCorrectLabel && String(optByCorrectLabel.teks_opsi).trim().toLowerCase() === sAnsLower) return true;
+  }
+
+  switch (questionType) {
     case 'benar_salah':
       return normalizeString(studentAnswer) === normalizeString(correctAnswer);
 
@@ -523,14 +598,20 @@ async function getQuizResult(attemptId) {
     [attemptId]
   );
 
-  // Get options for multiple choice
+  // Get options for multiple choice & true/false
   const answersWithOptions = await Promise.all(
     answers.map(async (a) => {
-      if (a.jenis_soal === 'pilihan_ganda') {
-        const options = await query(
+      if (a.jenis_soal === 'pilihan_ganda' || a.jenis_soal === 'benar_salah') {
+        let options = await query(
           'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
           [a.id_soal]
         );
+        if ((!options || options.length === 0) && a.jenis_soal === 'benar_salah') {
+          options = [
+            { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+            { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
+          ];
+        }
         return { ...a, options };
       }
       return { ...a, options: [] };

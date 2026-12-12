@@ -7,39 +7,57 @@ import Button from '../ui/Button';
 import {
   Sparkles,
   Bell,
-  Menu,
   X,
-  User,
-  LayoutDashboard,
   LogOut,
+  ChevronDown,
 } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [notificationDropdownOpen, setNotificationDropdownOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated) {
-      notificationAPI
-        .getUnreadCount()
-        .then((res) => {
-          if (res?.data?.unread_count !== undefined) {
-            setUnreadCount(res.data.unread_count);
-          }
-        })
-        .catch(() => {});
+      fetchUnreadCount();
     }
   }, [isAuthenticated]);
 
-  // Close dropdowns on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setUserDropdownOpen(false);
-  }, [location.pathname]);
+  const fetchUnreadCount = async () => {
+    try {
+      const res = await notificationAPI.getUnreadCount();
+      if (res?.data?.unread_count !== undefined) {
+        setUnreadCount(res.data.unread_count);
+      }
+    } catch (error) {
+      console.error('Error fetching unread count:', error);
+    }
+  };
+
+  const fetchNotifications = async () => {
+    setLoadingNotifications(true);
+    try {
+      const res = await notificationAPI.getAll({ limit: 10 });
+      if (res?.data) {
+        setNotifications(Array.isArray(res.data) ? res.data : res.data.notifications || []);
+      }
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    } finally {
+      setLoadingNotifications(false);
+    }
+  };
+
+  const handleNotificationClick = async () => {
+    setNotificationDropdownOpen(!notificationDropdownOpen);
+    if (!notificationDropdownOpen && notifications.length === 0) {
+      await fetchNotifications();
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -89,197 +107,108 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-2">
-            <Link
-              to="/"
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all border shadow-sm ${
-                location.pathname === '/'
-                  ? 'bg-purple-600 text-white border-purple-600 shadow-purple-200'
-                  : 'bg-slate-100 text-slate-800 hover:text-purple-700 hover:bg-purple-50 border-slate-200 hover:border-purple-300'
-              }`}
-            >
-              Beranda
-            </Link>
-            <Link
-              to="/quizzes"
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all border shadow-sm ${
-                location.pathname.startsWith('/quizzes')
-                  ? 'bg-purple-600 text-white border-purple-600 shadow-purple-200'
-                  : 'bg-slate-100 text-slate-800 hover:text-purple-700 hover:bg-purple-50 border-slate-200 hover:border-purple-300'
-              }`}
-            >
-              Jelajahi Kuis
-            </Link>
-            {isAuthenticated && (
-              <Link
-                to="/dashboard/classes"
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all border shadow-sm ${
-                  location.pathname.startsWith('/dashboard/classes')
-                    ? 'bg-purple-600 text-white border-purple-600 shadow-purple-200'
-                    : 'bg-slate-100 text-slate-800 hover:text-purple-700 hover:bg-purple-50 border-slate-200 hover:border-purple-300'
-                }`}
-              >
-                Kelas
-              </Link>
-            )}
-          </nav>
-
-          {/* User Actions */}
-          <div className="hidden md:flex items-center gap-3">
+          {/* Right section - Notifications & Logout */}
+          <div className="flex items-center gap-4">
             {isAuthenticated ? (
-              <div className="flex items-center gap-3">
-                {/* Notification icon */}
-                <button
-                  type="button"
-                  className="relative p-2 rounded-xl bg-slate-100 text-slate-700 hover:text-purple-700 hover:bg-purple-50 border border-slate-200 transition-colors"
-                  title="Notifikasi"
-                >
-                  <Bell className="w-5 h-5" />
-                  {unreadCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
-                  )}
-                </button>
-
-                {/* User Dropdown */}
+              <>
+                {/* Notification Dropdown */}
                 <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                    className="flex items-center gap-2.5 p-1.5 pl-3 rounded-full border border-slate-300 bg-white hover:border-purple-400 hover:bg-purple-50 transition-all focus:outline-none shadow-sm"
+                    onClick={handleNotificationClick}
+                    className="relative p-2 rounded-xl bg-slate-100 text-slate-700 hover:text-purple-700 hover:bg-purple-50 border border-slate-200 transition-all focus:outline-none"
+                    title="Notifikasi"
                   >
-                    <span className="text-xs font-bold text-slate-800 max-w-[120px] truncate">
-                      {user?.nama || 'Pengguna'}
-                    </span>
-                    <div className="w-8 h-8 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                      {getInitials(user?.nama)}
-                    </div>
+                    <Bell className="w-5 h-5" />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                    )}
                   </button>
 
-                  {/* Dropdown Menu */}
-                  {userDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white shadow-quiziz-lg border border-slate-200 py-2 animate-scale-in z-50">
-                      <div className="px-4 py-2 border-b border-slate-100">
-                        <p className="text-sm font-bold text-slate-900 truncate">{user?.nama}</p>
-                        <p className="text-xs text-slate-500 truncate">{user?.email}</p>
-                        <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full border border-purple-200">
-                          {user?.role || 'student'}
-                        </span>
+                  {/* Notification Dropdown Panel */}
+                  {notificationDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-96 rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-scale-in z-50">
+                      {/* Header */}
+                      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                        <h3 className="font-bold text-slate-900">Notifikasi</h3>
+                        <button
+                          type="button"
+                          onClick={() => setNotificationDropdownOpen(false)}
+                          className="p-1 hover:bg-slate-200 rounded-lg transition-colors"
+                        >
+                          <X className="w-4 h-4 text-slate-600" />
+                        </button>
                       </div>
 
-                      <Link
-                        to="/dashboard"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-purple-50 hover:text-purple-700 transition-colors"
-                      >
-                        <LayoutDashboard className="w-4 h-4 text-purple-600" />
-                        Dashboard
-                      </Link>
-                      <Link
-                        to="/dashboard/profile"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-purple-50 hover:text-purple-700 transition-colors"
-                      >
-                        <User className="w-4 h-4 text-purple-600" />
-                        Profil Saya
-                      </Link>
+                      {/* Content */}
+                      <div className="max-h-96 overflow-y-auto">
+                        {loadingNotifications ? (
+                          <div className="px-4 py-8 text-center">
+                            <div className="inline-block w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+                          </div>
+                        ) : notifications.length > 0 ? (
+                          <div className="divide-y divide-slate-100">
+                            {notifications.map((notif) => (
+                              <div
+                                key={notif.id_notifikasi}
+                                className={`px-4 py-3 hover:bg-purple-50 transition-colors cursor-pointer ${
+                                  !notif.terbaca ? 'bg-purple-50/50' : ''
+                                }`}
+                              >
+                                <p className="font-semibold text-sm text-slate-900">{notif.judul}</p>
+                                <p className="text-xs text-slate-600 mt-1 line-clamp-2">{notif.pesan}</p>
+                                <span className="text-[10px] text-slate-400 mt-2 block">
+                                  {notif.created_at
+                                    ? new Date(notif.created_at).toLocaleDateString('id-ID')
+                                    : ''}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="px-4 py-8 text-center text-slate-500">
+                            <p className="text-sm">Belum ada notifikasi</p>
+                          </div>
+                        )}
+                      </div>
 
-                      <div className="border-t border-slate-100 my-1" />
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm font-bold text-rose-600 hover:bg-rose-50 transition-colors"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        Keluar
-                      </button>
+                      {/* Footer */}
+                      <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-colors font-semibold text-sm"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          Keluar
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
-              </div>
+
+                {/* User Initials Display (optional, hanya untuk referensi) */}
+                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">
+                  <div className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs">
+                    {getInitials(user?.nama)}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700 max-w-[100px] truncate">
+                    {user?.nama}
+                  </span>
+                </div>
+              </>
             ) : (
               <div className="flex items-center gap-2.5">
                 <Button variant="white" size="sm" onClick={() => navigate('/login')}>
                   Masuk
                 </Button>
                 <Button variant="primary" size="sm" onClick={() => navigate('/register')}>
-                  Daftar Gratis
+                  Daftar
                 </Button>
               </div>
             )}
-          </div>
-
-          {/* Mobile menu button */}
-          <div className="md:hidden flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-xl bg-slate-100 text-slate-800 hover:text-purple-700 hover:bg-purple-50 border border-slate-200"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
           </div>
         </div>
-
-        {/* Mobile Menu Panel */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-2 animate-slide-up">
-            <Link
-              to="/"
-              className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-            >
-              Beranda
-            </Link>
-            <Link
-              to="/quizzes"
-              className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-            >
-              Jelajahi Kuis
-            </Link>
-
-            {isAuthenticated ? (
-              <>
-                <Link
-                  to="/dashboard"
-                  className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-                >
-                  Dashboard
-                </Link>
-                <Link
-                  to="/dashboard/classes"
-                  className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-                >
-                  Kelas Saya
-                </Link>
-                <Link
-                  to="/dashboard/history"
-                  className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-                >
-                  Riwayat Kuis
-                </Link>
-                <Link
-                  to="/dashboard/profile"
-                  className="block px-3 py-2 rounded-lg text-base font-bold text-slate-800 hover:bg-purple-50 hover:text-purple-700"
-                >
-                  Profil Akun
-                </Link>
-                <div className="pt-2 border-t border-slate-100">
-                  <Button variant="danger" size="sm" className="w-full" onClick={handleLogout}>
-                    Keluar
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="pt-4 flex flex-col gap-2">
-                <Button variant="white" size="md" className="w-full" onClick={() => navigate('/login')}>
-                  Masuk
-                </Button>
-                <Button variant="primary" size="md" className="w-full" onClick={() => navigate('/register')}>
-                  Daftar Gratis
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
       </header>
       {/* Fixed Navbar Spacer */}
       <div className="h-16 shrink-0" aria-hidden="true" />

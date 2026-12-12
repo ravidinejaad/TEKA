@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock, BarChart3 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 import { teacherAPI, quizAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -8,6 +9,7 @@ import Badge from '../../components/ui/Badge';
 import { toast } from '../../components/ui/Toast';
 
 export default function TeacherQuizzesPage() {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -42,15 +44,23 @@ export default function TeacherQuizzesPage() {
   // Parse data with multiple fallbacks
   const quizzes = Array.isArray(quizzesData)
     ? quizzesData
-    : Array.isArray(quizzesData?.data)
-      ? quizzesData.data
-      : [];
+    : Array.isArray(quizzesData?.data?.quizzes)
+      ? quizzesData.data.quizzes
+      : Array.isArray(quizzesData?.quizzes)
+        ? quizzesData.quizzes
+        : Array.isArray(quizzesData?.data)
+          ? quizzesData.data
+          : [];
 
   const classes = Array.isArray(classesData)
     ? classesData
-    : Array.isArray(classesData?.data)
-      ? classesData.data
-      : [];
+    : Array.isArray(classesData?.data?.classes)
+      ? classesData.data.classes
+      : Array.isArray(classesData?.classes)
+        ? classesData.classes
+        : Array.isArray(classesData?.data)
+          ? classesData.data
+          : [];
 
   const filteredQuizzes = quizzes.filter(quiz => {
     const title = quiz.judul || quiz.title || '';
@@ -220,7 +230,7 @@ export default function TeacherQuizzesPage() {
           </h1>
           <p className="text-sm text-slate-500 mt-1">Kelola semua kuis yang Anda buat</p>
         </div>
-        <Button variant="primary" size="md" icon={Plus} onClick={handleOpenCreateModal}>
+        <Button variant="primary" size="md" icon={Plus} onClick={() => navigate('/teacher/quiz/create')}>
           Buat Kuis Baru
         </Button>
       </div>
@@ -262,9 +272,17 @@ export default function TeacherQuizzesPage() {
                   </div>
 
                   <div className="flex flex-col gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={BarChart3}
+                      onClick={() => navigate(`/teacher/quiz/${quiz.id_kuis}/results`)}
+                    >
+                      Lihat Nilai
+                    </Button>
                     {quiz.status === 'draft' && (
                       <Button
-                        variant="primary"
+                        variant="outline"
                         size="sm"
                         icon={CheckCircle}
                         onClick={() => handlePublishQuiz(quiz)}
@@ -286,8 +304,10 @@ export default function TeacherQuizzesPage() {
                       variant="outline"
                       size="sm"
                       icon={Edit2}
-                      onClick={() => handleOpenEditModal(quiz)}
-                    />
+                      onClick={() => navigate(`/teacher/quiz/edit/${quiz.id_kuis}`)}
+                    >
+                      Edit
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"

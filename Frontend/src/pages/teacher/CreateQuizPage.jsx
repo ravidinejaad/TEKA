@@ -22,9 +22,11 @@ import {
 export default function CreateQuizPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const classId = searchParams.get('classId');
+  const queryClassId = searchParams.get('classId');
 
   const [loading, setLoading] = useState(false);
+  const [classesList, setClassesList] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState(queryClassId || '');
   const [classData, setClassData] = useState(null);
   const [showQuestionModal, setShowQuestionModal] = useState(false);
   const [editingQuestionIndex, setEditingQuestionIndex] = useState(null);
@@ -62,18 +64,19 @@ export default function CreateQuizPage() {
   });
 
   useEffect(() => {
-    if (classId) {
-      fetchClassData();
-    }
-  }, [classId]);
+    fetchClassData();
+  }, [queryClassId]);
 
   const fetchClassData = async () => {
     try {
       const response = await teacherAPI.getClasses();
       const classes = response?.data?.classes || response?.classes || [];
-      const foundClass = classes.find(c => String(c.id_kelas) === String(classId));
-      if (foundClass) {
-        setClassData(foundClass);
+      setClassesList(classes);
+      const targetId = queryClassId || (classes[0]?.id_kelas ? String(classes[0].id_kelas) : '');
+      if (targetId) {
+        setSelectedClassId(targetId);
+        const foundClass = classes.find(c => String(c.id_kelas) === String(targetId));
+        if (foundClass) setClassData(foundClass);
       }
     } catch (error) {
       console.error('Error fetching class:', error);
@@ -128,8 +131,11 @@ export default function CreateQuizPage() {
         toast.error('Kunci jawaban harus dipilih (benar/salah)');
         return;
       }
-    } else if (currentQuestion.jenis_soal === 'esai') {
-      // Esai bisa kosong kunci jawabannya (akan dikoreksi manual)
+    } else if (currentQuestion.jenis_soal === 'isian_singkat') {
+      if (!currentQuestion.kunci_jawaban || !currentQuestion.kunci_jawaban.trim()) {
+        toast.error('Kunci jawaban isian singkat wajib diisi agar bisa dinilai otomatis');
+        return;
+      }
     }
 
     if (editingQuestionIndex !== null) {
@@ -173,12 +179,18 @@ export default function CreateQuizPage() {
       return;
     }
 
+    const targetClassId = queryClassId || selectedClassId;
+    if (!targetClassId) {
+      toast.error('Pilih kelas terlebih dahulu');
+      return;
+    }
+
     setLoading(true);
     try {
       // Create quiz with questions
       const payload = {
         ...quizData,
-        id_kelas: classId,
+        id_kelas: targetClassId,
         questions: questions.map((q, index) => ({
           ...q,
           urutan: index + 1
@@ -187,7 +199,7 @@ export default function CreateQuizPage() {
 
       await teacherAPI.createQuiz(payload);
       toast.success('Kuis berhasil dibuat!');
-      navigate(`/teacher/class-detail?classId=${classId}`);
+      navigate(queryClassId ? `/teacher/class-detail?classId=${targetClassId}` : '/teacher/quizzes');
     } catch (error) {
       console.error('Create quiz error:', error);
       toast.error(error.message || 'Gagal membuat kuis');
@@ -196,17 +208,6 @@ export default function CreateQuizPage() {
     }
   };
 
-  if (!classId) {
-    return (
-      <div className="text-center py-12">
-        <p className="text-slate-600">Kelas tidak ditemukan</p>
-        <Button onClick={() => navigate('/teacher/classes')} className="mt-4">
-          Kembali ke Daftar Kelas
-        </Button>
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
@@ -214,7 +215,7 @@ export default function CreateQuizPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate(`/teacher/class-detail?classId=${classId}`)}
+          onClick={() => navigate(queryClassId ? `/teacher/class-detail?classId=${queryClassId}` : '/teacher/quizzes')}
           icon={ArrowLeft}
         >
           Kembali
@@ -233,6 +234,30 @@ export default function CreateQuizPage() {
           <h2 className="text-lg font-bold text-slate-900 mb-4">Informasi Kuis</h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {!queryClassId && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Pilih Kelas *
+                </label>
+                <select
+                  value={selectedClassId}
+                  onChange={(e) => {
+                    setSelectedClassId(e.target.value);
+                    const found = classesList.find(c => String(c.id_kelas) === String(e.target.value));
+                    setClassData(found || null);
+                  }}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                  required
+                >
+                  <option value="">-- Pilih Kelas --</option>
+                  {classesList.map((cls) => (
+                    <option key={cls.id_kelas} value={cls.id_kelas}>
+                      {cls.nama_kelas}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="md:col-span-2">
               <label className="block text-sm font-semibold text-slate-700 mb-2">
                 Judul Kuis *
@@ -424,10 +449,10 @@ export default function CreateQuizPage() {
                         <span className="font-bold text-purple-600">#{index + 1}</span>
                         <Badge variant={
                           q.jenis_soal === 'pilihan_ganda' ? 'info' :
-                          q.jenis_soal === 'esai' ? 'warning' : 'success'
+                          q.jenis_soal === 'isian_singkat' ? 'warning' : 'success'
                         }>
                           {q.jenis_soal === 'pilihan_ganda' ? 'Pilihan Ganda' :
-                           q.jenis_soal === 'esai' ? 'Esai' : 'Benar/Salah'}
+                           q.jenis_soal === 'isian_singkat' ? 'Isian Singkat (Esai Singkat)' : 'Benar/Salah'}
                         </Badge>
                         <span className="text-sm text-slate-600">Bobot: {q.bobot}</span>
                       </div>
@@ -445,7 +470,14 @@ export default function CreateQuizPage() {
                       {q.jenis_soal === 'benar_salah' && (
                         <div className="text-sm">
                           <span className="text-green-600 font-semibold">
-                            Jawaban: {q.kunci_jawaban === 'benar' ? 'Benar' : 'Salah'} ✓
+                            Jawaban: {q.kunci_jawaban?.toLowerCase() === 'benar' ? 'Benar' : 'Salah'} ✓
+                          </span>
+                        </div>
+                      )}
+                      {q.jenis_soal === 'isian_singkat' && (
+                        <div className="text-sm">
+                          <span className="text-green-600 font-semibold">
+                            Kunci Jawaban: {q.kunci_jawaban} ✓
                           </span>
                         </div>
                       )}
@@ -484,7 +516,7 @@ export default function CreateQuizPage() {
             type="button"
             variant="outline"
             size="lg"
-            onClick={() => navigate(`/teacher/class-detail?classId=${classId}`)}
+            onClick={() => navigate(queryClassId ? `/teacher/class-detail?classId=${queryClassId}` : '/teacher/quizzes')}
             className="flex-1"
           >
             Batal
@@ -531,7 +563,7 @@ export default function CreateQuizPage() {
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
               >
                 <option value="pilihan_ganda">Pilihan Ganda</option>
-                <option value="esai">Esai</option>
+                <option value="isian_singkat">Isian Singkat (Esai Singkat)</option>
                 <option value="benar_salah">Benar/Salah</option>
               </select>
             </div>
@@ -621,12 +653,25 @@ export default function CreateQuizPage() {
               </div>
             )}
 
-            {/* Esai */}
-            {currentQuestion.jenis_soal === 'esai' && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-sm text-blue-800">
-                  💡 Soal esai akan dikoreksi secara manual. Anda bisa menambahkan panduan jawaban di kolom pembahasan.
-                </p>
+            {/* Isian Singkat */}
+            {currentQuestion.jenis_soal === 'isian_singkat' && (
+              <div className="space-y-2">
+                <label className="block text-sm font-semibold text-slate-700">
+                  Kunci Jawaban Singkat *
+                </label>
+                <input
+                  type="text"
+                  value={currentQuestion.kunci_jawaban}
+                  onChange={(e) => setCurrentQuestion({ ...currentQuestion, kunci_jawaban: e.target.value })}
+                  placeholder="Contoh: Jakarta (jawaban harus sesuai kunci)"
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                  required
+                />
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  <p className="text-xs text-amber-800">
+                    💡 Soal Isian Singkat dinilai otomatis. Pastikan kunci jawaban singkat, jelas, dan sesuai dengan jawaban yang diharapkan dari siswa.
+                  </p>
+                </div>
               </div>
             )}
 

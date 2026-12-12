@@ -141,6 +141,11 @@ export async function getClassDetail(req, res) {
       }
     }
 
+    // Hide kode_kelas from students so they cannot see/share class join code
+    if (req.user.role === 'student') {
+      delete classData.kode_kelas;
+    }
+
     res.json({
       success: true,
       message: 'Detail kelas berhasil diambil',

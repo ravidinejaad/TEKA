@@ -34,23 +34,25 @@ export default function TeacherClassesPage() {
   );
 
   // Parse data with multiple fallbacks to prevent undefined errors
-  const classes = Array.isArray(classesData) 
-    ? classesData 
-    : Array.isArray(classesData?.classes)
-      ? classesData.classes
-      : Array.isArray(classesData?.data) 
-        ? classesData.data 
-        : [];
-  
-  // Debug logging
-  console.log('TeacherClassesPage - Raw classesData:', classesData);
-  console.log('TeacherClassesPage - Parsed classes:', classes);
-      
+  const classes = Array.isArray(classesData)
+    ? classesData
+    : Array.isArray(classesData?.data?.classes)
+      ? classesData.data.classes
+      : Array.isArray(classesData?.classes)
+        ? classesData.classes
+        : Array.isArray(classesData?.data)
+          ? classesData.data
+          : [];
+
   const members = Array.isArray(membersData)
     ? membersData
-    : Array.isArray(membersData?.data)
-      ? membersData.data
-      : [];
+    : Array.isArray(membersData?.data?.members)
+      ? membersData.data.members
+      : Array.isArray(membersData?.members)
+        ? membersData.members
+        : Array.isArray(membersData?.data)
+          ? membersData.data
+          : [];
 
   const filteredClasses = Array.isArray(classes) 
     ? classes.filter(cls => {

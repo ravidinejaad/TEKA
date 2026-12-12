@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Bell, Check, CheckCheck, Trash2, Info, CheckCircle, AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Bell, Check, CheckCheck, Trash2, Info, CheckCircle, AlertTriangle, ArrowLeft, LogOut } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { notificationAPI } from '../utils/api';
 import Button from '../components/ui/Button';
@@ -7,6 +9,8 @@ import Badge from '../components/ui/Badge';
 import { toast } from '../components/ui/Toast';
 
 export default function NotificationsPage() {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [filter, setFilter] = useState('all'); // all, unread, read
 
   const { data: notificationsData, loading, error, refetch } = useApi(
@@ -109,8 +113,24 @@ export default function NotificationsPage() {
     );
   }
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
+
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6 animate-fade-in">
+      {/* Tombol Kembali */}
+      <div className="mb-4">
+        <button
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-semibold text-sm"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Kembali
+        </button>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
@@ -245,6 +265,8 @@ export default function NotificationsPage() {
           </p>
         </div>
       )}
+
+  
     </div>
   );
 }

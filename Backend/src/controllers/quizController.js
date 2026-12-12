@@ -255,7 +255,10 @@ export async function getQuizDetail(req, res) {
     const userId = req.user.id_user;
 
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan FROM quizzes WHERE id_kuis = ?',
+      `SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status,
+              bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan,
+              memerlukan_kode, kode_akses, acak_soal, acak_opsi
+       FROM quizzes WHERE id_kuis = ?`,
       [id]
     );
 
@@ -338,6 +341,10 @@ export async function getQuizDetail(req, res) {
       }
     }
 
+    if (req.user.role === 'student') {
+      delete quiz.kode_akses;
+    }
+
     res.json({
       success: true,
       message: 'Detail kuis berhasil diambil',
@@ -391,6 +398,12 @@ export async function updateQuiz(req, res) {
     }
 
     // Update quiz using transaction
+    const formatMySQLDateTime = (val) => {
+      if (!val) return null;
+      const s = String(val);
+      return s.includes('T') ? s.slice(0, 19).replace('T', ' ') : s;
+    };
+
     await transaction(async (connection) => {
       const updates = [];
       const values = [];
@@ -409,31 +422,39 @@ export async function updateQuiz(req, res) {
       }
       if (waktu_mulai) {
         updates.push('waktu_mulai = ?');
-        values.push(waktu_mulai);
+        values.push(formatMySQLDateTime(waktu_mulai));
       }
       if (waktu_selesai) {
         updates.push('waktu_selesai = ?');
-        values.push(waktu_selesai);
+        values.push(formatMySQLDateTime(waktu_selesai));
       }
       if (bisa_coba_ulang !== undefined) {
         updates.push('bisa_coba_ulang = ?');
-        values.push(bisa_coba_ulang);
+        values.push(bisa_coba_ulang ? 1 : 0);
       }
       if (tampilkan_jawaban !== undefined) {
         updates.push('tampilkan_jawaban = ?');
-        values.push(tampilkan_jawaban);
+        values.push(tampilkan_jawaban ? 1 : 0);
       }
       if (tampilkan_pembahasan !== undefined) {
         updates.push('tampilkan_pembahasan = ?');
-        values.push(tampilkan_pembahasan);
+        values.push(tampilkan_pembahasan ? 1 : 0);
       }
       if (memerlukan_kode !== undefined) {
         updates.push('memerlukan_kode = ?');
-        values.push(memerlukan_kode);
+        values.push(memerlukan_kode ? 1 : 0);
       }
       if (kode_akses !== undefined) {
         updates.push('kode_akses = ?');
         values.push(kode_akses || null);
+      }
+      if (acak_soal !== undefined) {
+        updates.push('acak_soal = ?');
+        values.push(acak_soal ? 1 : 0);
+      }
+      if (acak_opsi !== undefined) {
+        updates.push('acak_opsi = ?');
+        values.push(acak_opsi ? 1 : 0);
       }
 
       if (updates.length > 0) {
@@ -445,15 +466,53 @@ export async function updateQuiz(req, res) {
       }
 
       // Update questions if provided
-      if (questions && questions.length > 0) {
+      if (questions && Array.isArray(questions) && questions.length > 0) {
         await connection.execute('DELETE FROM quiz_questions WHERE id_kuis = ?', [id]);
 
         for (let i = 0; i < questions.length; i++) {
           const q = questions[i];
-          await connection.execute(
-            'INSERT INTO quiz_questions (id_kuis, id_soal, bobot, urutan) VALUES (?, ?, ?, ?)',
-            [id, q.id_soal, q.bobot || 1.0, i + 1]
-          );
+          let questionId = q.id_soal;
+
+          if (q.pertanyaan) {
+            let jenisSoal = q.jenis_soal || 'pilihan_ganda';
+            if (jenisSoal === 'esai') jenisSoal = 'isian_singkat';
+            const kunciJawaban = (q.kunci_jawaban !== undefined && q.kunci_jawaban !== null && String(q.kunci_jawaban).trim() !== '')
+              ? String(q.kunci_jawaban).trim()
+              : '-';
+
+            if (questionId) {
+              await connection.execute(
+                `UPDATE questions SET pertanyaan = ?, jenis_soal = ?, kunci_jawaban = ?, pembahasan = ? WHERE id_soal = ?`,
+                [q.pertanyaan, jenisSoal, kunciJawaban, q.pembahasan || null, questionId]
+              );
+              await connection.execute('DELETE FROM question_options WHERE id_soal = ?', [questionId]);
+            } else {
+              const [qRes] = await connection.execute(
+                `INSERT INTO questions (id_pengajar, pertanyaan, jenis_soal, kunci_jawaban, pembahasan) VALUES (?, ?, ?, ?, ?)`,
+                [teacherId, q.pertanyaan, jenisSoal, kunciJawaban, q.pembahasan || null]
+              );
+              questionId = qRes.insertId;
+            }
+
+            if (jenisSoal === 'pilihan_ganda' && Array.isArray(q.options)) {
+              for (let j = 0; j < q.options.length; j++) {
+                const opt = q.options[j];
+                const label = opt.label || opt.label_opsi || String.fromCharCode(65 + j);
+                const teks = opt.teks ?? opt.teks_opsi ?? String(opt);
+                await connection.execute(
+                  'INSERT INTO question_options (id_soal, label_opsi, teks_opsi, urutan) VALUES (?, ?, ?, ?)',
+                  [questionId, label, teks, j + 1]
+                );
+              }
+            }
+          }
+
+          if (questionId) {
+            await connection.execute(
+              'INSERT INTO quiz_questions (id_kuis, id_soal, bobot, urutan) VALUES (?, ?, ?, ?)',
+              [id, questionId, q.bobot || 1.0, i + 1]
+            );
+          }
         }
       }
     });
