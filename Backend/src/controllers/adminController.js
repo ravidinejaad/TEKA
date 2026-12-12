@@ -1046,6 +1046,7 @@ export async function updateQuiz(req, res) {
     if (waktu_mulai !== undefined) { updates.push('waktu_mulai = ?'); values.push(formatMySQLDateTime(waktu_mulai)); }
     if (waktu_selesai !== undefined) { updates.push('waktu_selesai = ?'); values.push(formatMySQLDateTime(waktu_selesai)); }
     if (status !== undefined) { updates.push('status = ?'); values.push(status); }
+    // Always update boolean fields even if false
     if (bisa_coba_ulang !== undefined) { updates.push('bisa_coba_ulang = ?'); values.push(bisa_coba_ulang ? 1 : 0); }
     if (tampilkan_jawaban !== undefined) { updates.push('tampilkan_jawaban = ?'); values.push(tampilkan_jawaban ? 1 : 0); }
     if (tampilkan_pembahasan !== undefined) { updates.push('tampilkan_pembahasan = ?'); values.push(tampilkan_pembahasan ? 1 : 0); }

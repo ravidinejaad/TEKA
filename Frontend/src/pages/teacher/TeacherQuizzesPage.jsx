@@ -142,6 +142,7 @@ export default function TeacherQuizzesPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
+      console.log('Sending update with formData:', formData);
       await quizAPI.update(selectedQuiz.id || selectedQuiz.id_kuis, formData);
       toast.success('Kuis berhasil diupdate');
       setShowEditModal(false);
@@ -149,7 +150,8 @@ export default function TeacherQuizzesPage() {
       refetch();
     } catch (error) {
       console.error('Update quiz error:', error);
-      toast.error(error.message || 'Gagal mengupdate kuis');
+      console.error('Error response:', error.response?.data);
+      toast.error(error.response?.data?.message || error.message || 'Gagal mengupdate kuis');
     } finally {
       setSubmitting(false);
     }
@@ -267,7 +269,7 @@ export default function TeacherQuizzesPage() {
                       <span>⏱️ {quiz.durasi_menit} menit</span>
                       <span>📝 {quiz.questionCount || 0} soal</span>
                       <span>👥 {quiz.attemptCount || 0} percobaan</span>
-                      {quiz.memerlukan_kode && <span className="text-amber-600">🔒 Kode Akses</span>}
+                      {Boolean(quiz.memerlukan_kode) && <span className="text-amber-600">🔒 Kode Akses</span>}
                     </div>
                   </div>
 
@@ -478,7 +480,7 @@ export default function TeacherQuizzesPage() {
               />
               <span className="text-sm font-semibold">Memerlukan Kode Akses</span>
             </label>
-            {formData.memerlukan_kode && (
+            {Boolean(formData.memerlukan_kode) && (
               <input
                 type="text"
                 value={formData.kode_akses}

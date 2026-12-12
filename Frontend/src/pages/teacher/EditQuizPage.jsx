@@ -353,7 +353,7 @@ export default function EditQuizPage() {
             </label>
           </div>
 
-          {quizData.memerlukan_kode && (
+          {Boolean(quizData.memerlukan_kode) && (
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1">Kode Akses Kuis</label>
               <input

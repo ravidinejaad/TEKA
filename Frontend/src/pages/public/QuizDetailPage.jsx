@@ -22,6 +22,8 @@ export default function QuizDetailPage() {
   const [starting, setStarting] = useState(false);
   const [showAccessCodeModal, setShowAccessCodeModal] = useState(false);
   const [accessCode, setAccessCode] = useState('');
+  const [userAttempts, setUserAttempts] = useState([]);
+  const [hasCompletedAttempt, setHasCompletedAttempt] = useState(false);
 
   useEffect(() => {
     fetchQuizDetail();
@@ -31,7 +33,24 @@ export default function QuizDetailPage() {
     try {
       setLoading(true);
       const response = await quizAPI.getById(id);
-      setQuiz(response?.data || response);
+      const quizData = response?.data || response;
+      setQuiz(quizData);
+      
+      // Check if user has completed attempts
+      if (user) {
+        try {
+          const attemptsResponse = await quizAPI.getUserAttempts(id);
+          const attempts = attemptsResponse?.data || [];
+          setUserAttempts(attempts);
+          
+          // Check if there's any completed attempt (submitted or graded)
+          const completed = attempts.some(a => a.status === 'submitted' || a.status === 'graded');
+          setHasCompletedAttempt(completed);
+        } catch (err) {
+          // Silently fail - attempts check is optional
+          console.error('Failed to check attempts:', err);
+        }
+      }
     } catch (error) {
       toast.error('Gagal memuat detail kuis');
       navigate('/quizzes');
@@ -59,20 +78,33 @@ export default function QuizDetailPage() {
       const attemptId = attemptData?.id_percobaan;
       
       if (attemptId) {
+        // Success - close modal and navigate
+        setShowAccessCodeModal(false);
         toast.success('Kuis dimulai! Semangat!');
         navigate(`/quiz/play/${attemptId}`);
       } else {
         throw new Error('Gagal mendapatkan ID percobaan');
       }
     } catch (error) {
-      toast.error(error.message || 'Gagal memulai kuis');
+      // Handle specific error cases
+      const errorMessage = error.response?.data?.message || error.message || 'Gagal memulai kuis';
+      
+      // Show error toast
+      toast.error(errorMessage);
+      
+      // If wrong access code, keep modal open and reset input
+      if (error.response?.status === 403 && quiz.memerlukan_kode) {
+        setAccessCode('');
+        setShowAccessCodeModal(true); // Keep modal open
+      }
     } finally {
       setStarting(false);
     }
   };
 
   const handleAccessCodeSubmit = () => {
-    setShowAccessCodeModal(false);
+    // Don't close modal here - let handleStartQuiz handle it
+    // This way if code is wrong, modal stays open
     handleStartQuiz();
   };
 
@@ -138,7 +170,9 @@ export default function QuizDetailPage() {
                   <FileQuestion className="w-4 h-4" />
                   <span>Soal</span>
                 </div>
-                <div className="text-2xl font-bold">{quiz.questions?.length || 0}</div>
+                <div className="text-2xl font-bold">
+                  {quiz.questions?.length > 0 ? quiz.questions.length : '—'}
+                </div>
               </div>
 
               <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
@@ -171,28 +205,40 @@ export default function QuizDetailPage() {
               </div>
             )}
 
-            {/* Quiz Info */}
-            <div className="space-y-3 mb-6">
-              {quiz.memerlukan_kode && (
-                <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                  <Lock className="w-5 h-5 text-amber-600 mt-0.5" />
-                  <div>
-                    <div className="font-semibold text-amber-900 text-sm">Memerlukan Kode Akses</div>
-                    <div className="text-sm text-amber-700">Anda perlu memasukkan kode akses untuk memulai kuis ini</div>
+            {/* Quiz Info Badges */}
+            {(quiz.memerlukan_kode || (!quiz.bisa_coba_ulang && hasCompletedAttempt) || Boolean(quiz.bisa_coba_ulang)) && (
+              <div className="space-y-3 mb-6">
+                {Boolean(quiz.memerlukan_kode) && (
+                  <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                    <Lock className="w-5 h-5 text-amber-600 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-amber-900 text-sm">Memerlukan Kode Akses</div>
+                      <div className="text-sm text-amber-700">Anda perlu memasukkan kode akses untuk memulai kuis ini</div>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {quiz.bisa_coba_ulang && (
-                <div className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <div className="font-semibold text-blue-900 text-sm">Dapat Diulang</div>
-                    <div className="text-sm text-blue-700">Anda dapat mengerjakan kuis ini lebih dari satu kali</div>
+                {!quiz.bisa_coba_ulang && hasCompletedAttempt && (
+                  <div className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-red-900 text-sm">Tidak Dapat Diulang</div>
+                      <div className="text-sm text-red-700">Anda sudah menyelesaikan kuis ini dan tidak bisa mengulang</div>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+
+                {Boolean(quiz.bisa_coba_ulang) && (
+                  <div className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-blue-900 text-sm">Dapat Diulang</div>
+                      <div className="text-sm text-blue-700">Anda dapat mengerjakan kuis ini lebih dari satu kali</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Action Button */}
             <div className="flex flex-col sm:flex-row gap-3">
@@ -214,6 +260,12 @@ export default function QuizDetailPage() {
                     Kuis sudah berakhir pada {new Date(quiz.waktu_selesai).toLocaleString('id-ID')}
                   </p>
                 </div>
+              ) : !quiz.bisa_coba_ulang && hasCompletedAttempt ? (
+                <div className="flex-1 p-4 bg-red-50 border border-red-200 rounded-lg text-center">
+                  <p className="text-sm text-red-700 font-semibold">
+                    Anda sudah menyelesaikan kuis ini dan tidak bisa mengulang
+                  </p>
+                </div>
               ) : (
                 <Button
                   variant="primary"
@@ -233,7 +285,10 @@ export default function QuizDetailPage() {
         {/* Access Code Modal */}
         <Modal
           isOpen={showAccessCodeModal}
-          onClose={() => setShowAccessCodeModal(false)}
+          onClose={() => {
+            setShowAccessCodeModal(false);
+            setAccessCode('');
+          }}
           title="Masukkan Kode Akses"
         >
           <div className="space-y-4">
@@ -245,6 +300,12 @@ export default function QuizDetailPage() {
               placeholder="Kode Akses"
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
+              onKeyPress={(e) => {
+                if (e.key === 'Enter' && accessCode) {
+                  handleAccessCodeSubmit();
+                }
+              }}
+              autoFocus
               className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent uppercase text-center text-lg font-semibold tracking-wider"
               maxLength={10}
             />
@@ -262,10 +323,10 @@ export default function QuizDetailPage() {
               <Button
                 variant="primary"
                 onClick={handleAccessCodeSubmit}
-                disabled={!accessCode}
+                disabled={!accessCode || starting}
                 className="flex-1"
               >
-                Lanjutkan
+                {starting ? 'Memvalidasi...' : 'Lanjutkan'}
               </Button>
             </div>
           </div>

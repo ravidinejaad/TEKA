@@ -30,21 +30,9 @@ export default function TeacherDashboard() {
       const statsResponse = await teacherAPI.getStats();
       setStats(statsResponse.data || statsResponse);
       
-      // Fetch recent activity (quiz history)
-      try {
-        const historyResponse = await resultAPI.getUserHistory({ limit: 5 });
-        const activities = (historyResponse.data?.data || historyResponse.data || []).map(item => ({
-          id: item.id_percobaan || Math.random(),
-          title: item.judul_kuis || 'Kuis Tanpa Judul',
-          studentName: item.nama_siswa || 'Siswa',
-          score: item.skor || 0,
-          timestamp: item.waktu_kirim || item.created_at || new Date().toISOString(),
-          status: item.skor >= 70 ? 'passed' : 'pending'
-        }));
-        setRecentActivity(activities);
-      } catch (err) {
-        console.log('Activity fetch optional');
-      }
+      // Recent activity is not applicable for teachers
+      // Teachers don't have quiz attempts, so we skip this
+      setRecentActivity([]);
       
       // Fetch quiz statistics
       try {

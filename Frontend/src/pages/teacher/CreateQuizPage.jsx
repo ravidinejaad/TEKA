@@ -390,7 +390,7 @@ export default function CreateQuizPage() {
                 <span className="text-sm text-slate-700">Memerlukan kode akses</span>
               </label>
 
-              {quizData.memerlukan_kode && (
+              {Boolean(quizData.memerlukan_kode) && (
                 <div className="ml-8">
                   <input
                     type="text"

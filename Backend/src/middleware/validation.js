@@ -4,6 +4,12 @@ import { validationResult, body, param, query } from 'express-validator';
 export function handleValidationErrors(req, res, next) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
+    console.error('Validation failed:', {
+      path: req.path,
+      method: req.method,
+      body: req.body,
+      errors: errors.array()
+    });
     return res.status(400).json({
       success: false,
       message: 'Validasi gagal',
@@ -149,6 +155,39 @@ export const quizValidation = [
     .optional()
     .isArray({ min: 1 })
     .withMessage('Minimal 1 pertanyaan dalam kuis'),
+  handleValidationErrors
+];
+
+// Quiz update validation (more lenient - all fields optional, minimal validation)
+export const quizUpdateValidation = [
+  body('judul')
+    .optional({ checkFalsy: false })
+    .trim(),
+  body('deskripsi')
+    .optional({ checkFalsy: false })
+    .trim(),
+  body('durasi_menit')
+    .optional({ checkFalsy: false }),
+  body('waktu_mulai')
+    .optional({ checkFalsy: false }),
+  body('waktu_selesai')
+    .optional({ checkFalsy: false }),
+  body('bisa_coba_ulang')
+    .optional({ checkFalsy: false }),
+  body('tampilkan_jawaban')
+    .optional({ checkFalsy: false }),
+  body('tampilkan_pembahasan')
+    .optional({ checkFalsy: false }),
+  body('memerlukan_kode')
+    .optional({ checkFalsy: false }),
+  body('kode_akses')
+    .optional({ checkFalsy: false }),
+  body('acak_soal')
+    .optional({ checkFalsy: false }),
+  body('acak_opsi')
+    .optional({ checkFalsy: false }),
+  body('questions')
+    .optional({ checkFalsy: false }),
   handleValidationErrors
 ];
 

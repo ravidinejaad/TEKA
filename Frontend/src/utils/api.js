@@ -8,6 +8,7 @@ const API = axios.create({
   timeout: Number(import.meta.env.VITE_API_TIMEOUT) || 15000,
   headers: {
     'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true', // Skip ngrok warning page
   },
 });
 
@@ -115,6 +116,7 @@ export const quizAPI = {
   submitAttempt: (attemptId) => API.post(`/quiz-attempts/${attemptId}/submit`),
   getAttemptResults: (attemptId) => API.get(`/quiz-attempts/${attemptId}/results`),
   getQuizHistory: (quizId) => API.get(`/quiz-attempts/quiz/${quizId}/history`),
+  getUserAttempts: (quizId) => API.get(`/quiz-attempts/quiz/${quizId}/history`),
 };
 
 // Categories

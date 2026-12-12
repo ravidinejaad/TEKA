@@ -19,7 +19,7 @@ export async function startQuizAttempt(req, res) {
 
     // Get quiz details
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses FROM quizzes WHERE id_kuis = ?',
       [id_kuis]
     );
 
@@ -38,6 +38,26 @@ export async function startQuizAttempt(req, res) {
         message: 'Kuis belum dipublikasikan atau sudah ditutup',
         data: null
       });
+    }
+
+    // Check access code if required
+    if (quiz.memerlukan_kode) {
+      if (!kode_akses) {
+        return res.status(400).json({
+          success: false,
+          message: 'Kode akses diperlukan untuk memulai kuis ini',
+          data: null
+        });
+      }
+
+      // Compare access codes (case-insensitive)
+      if (kode_akses.toUpperCase() !== quiz.kode_akses.toUpperCase()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Kode akses salah. Silakan coba lagi.',
+          data: null
+        });
+      }
     }
 
     // Check if student is member of class

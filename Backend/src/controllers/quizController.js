@@ -370,6 +370,8 @@ export async function updateQuiz(req, res) {
     const teacherId = req.user.id_user;
     const { judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi, questions } = req.body;
 
+    console.log('Update Quiz Request:', { id, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan });
+
     // Check ownership
     const quiz = await queryOne(
       'SELECT id_kelas FROM quizzes WHERE id_kuis = ?',
@@ -408,7 +410,7 @@ export async function updateQuiz(req, res) {
       const updates = [];
       const values = [];
 
-      if (judul) {
+      if (judul !== undefined && judul) {
         updates.push('judul = ?');
         values.push(judul);
       }
@@ -416,18 +418,19 @@ export async function updateQuiz(req, res) {
         updates.push('deskripsi = ?');
         values.push(deskripsi || null);
       }
-      if (durasi_menit) {
+      if (durasi_menit !== undefined && durasi_menit) {
         updates.push('durasi_menit = ?');
         values.push(durasi_menit);
       }
-      if (waktu_mulai) {
+      if (waktu_mulai !== undefined && waktu_mulai) {
         updates.push('waktu_mulai = ?');
         values.push(formatMySQLDateTime(waktu_mulai));
       }
-      if (waktu_selesai) {
+      if (waktu_selesai !== undefined && waktu_selesai) {
         updates.push('waktu_selesai = ?');
         values.push(formatMySQLDateTime(waktu_selesai));
       }
+      // Always update boolean fields even if false
       if (bisa_coba_ulang !== undefined) {
         updates.push('bisa_coba_ulang = ?');
         values.push(bisa_coba_ulang ? 1 : 0);
@@ -457,12 +460,18 @@ export async function updateQuiz(req, res) {
         values.push(acak_opsi ? 1 : 0);
       }
 
+      console.log('Updates array:', updates);
+      console.log('Values array:', values);
+
       if (updates.length > 0) {
         values.push(id);
         await connection.execute(
           `UPDATE quizzes SET ${updates.join(', ')} WHERE id_kuis = ?`,
           values
         );
+        console.log('Quiz updated successfully');
+      } else {
+        console.log('No fields to update (all values unchanged)');
       }
 
       // Update questions if provided

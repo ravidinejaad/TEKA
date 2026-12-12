@@ -237,7 +237,7 @@ export default function TeacherClassDetailPage() {
                       >
                         {quiz.status === 'published' ? 'Aktif' : 'Draft'}
                       </Badge>
-                      {quiz.memerlukan_kode && (
+                      {Boolean(quiz.memerlukan_kode) && (
                         <Badge variant="info">Pakai Kode</Badge>
                       )}
                     </div>

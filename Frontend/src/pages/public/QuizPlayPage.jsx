@@ -66,30 +66,8 @@ export default function QuizPlayPage() {
     }
   }, [attemptId]);
 
-  // Enter fullscreen on mount
-  useEffect(() => {
-    const enterFullscreen = async () => {
-      try {
-        const element = document.documentElement;
-        if (element.requestFullscreen) {
-          await element.requestFullscreen();
-        } else if (element.webkitRequestFullscreen) {
-          await element.webkitRequestFullscreen();
-        } else if (element.msRequestFullscreen) {
-          await element.msRequestFullscreen();
-        }
-      } catch (err) {
-        console.warn('Fullscreen request failed:', err);
-      }
-    };
-
-    if (loaded && questions.length > 0) {
-      // Delay fullscreen to let content render first
-      setTimeout(() => {
-        enterFullscreen();
-      }, 500);
-    }
-  }, [loaded, questions]);
+  // Enter fullscreen on mount (removed - must be user gesture)
+  // User can click fullscreen button manually if needed
 
   // Detect when user switches away from quiz tab
   useEffect(() => {
@@ -101,7 +79,7 @@ export default function QuizPlayPage() {
 
         if (focusWarningCountRef.current === 1) {
           // 1st violation - warn
-          toast.warning(`⚠️ Jangan keluar tab saat ujian! (Peringatan 1/3)`);
+          toast.error(`⚠️ Jangan keluar tab saat ujian! (Peringatan 1/3)`);
         } else if (focusWarningCountRef.current === 2) {
           // 2nd violation - final warning
           toast.error(`⚠️ FINAL WARNING! (Peringatan 2/3) - Keluar lagi = Ujian langsung submit dengan nilai 0!`);

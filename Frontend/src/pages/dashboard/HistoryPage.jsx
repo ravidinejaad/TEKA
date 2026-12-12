@@ -192,7 +192,7 @@ export default function HistoryPage() {
                                   : '—'}
                               </span>
                             </div>
-                            {totalQuestions > 0 && (
+                            {totalQuestions > 0 && correctAnswers >= 0 && (
                               <div className="flex items-center gap-1 text-slate-600 bg-slate-50 px-2 py-1 rounded">
                                 <span className="font-semibold">{correctAnswers}/{totalQuestions}</span>
                                 <span className="text-xs">Benar</span>

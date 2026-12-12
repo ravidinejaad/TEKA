@@ -214,7 +214,7 @@ export default function ClassDetailPage() {
                           <StatusIcon className="w-3 h-3 mr-1" />
                           {status.label}
                         </Badge>
-                        {quiz.memerlukan_kode && (
+                        {Boolean(quiz.memerlukan_kode) && (
                           <Badge variant="warning" size="sm">
                             <Lock className="w-3 h-3 mr-1" />
                             Kode Akses
