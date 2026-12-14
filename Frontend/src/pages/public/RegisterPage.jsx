@@ -128,24 +128,26 @@ export default function RegisterPage() {
               error={errors.email}
             />
 
-            <div className="relative">
-              <Input
-                label="Kata Sandi"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Minimal 6 karakter"
-                icon={Lock}
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                error={errors.password}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-[34px] text-slate-400 hover:text-slate-600 focus:outline-none"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <Input
+              label="Kata Sandi"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Minimal 6 karakter"
+              icon={Lock}
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              error={errors.password}
+              autoComplete="new-password"
+              rightElement={
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
+                </button>
+              }
+            />
 
             {/* Password strength indicator */}
             {formData.password && (
@@ -171,6 +173,17 @@ export default function RegisterPage() {
               value={formData.confirmPassword}
               onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
               error={errors.confirmPassword}
+              autoComplete="new-password"
+              rightElement={
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Sembunyikan konfirmasi kata sandi' : 'Lihat konfirmasi kata sandi'}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
+                </button>
+              }
             />
 
             <div className="pt-2">
