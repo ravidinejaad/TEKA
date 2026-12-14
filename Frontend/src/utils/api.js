@@ -113,7 +113,7 @@ export const quizAPI = {
   startAttempt: (data) => API.post('/quiz-attempts', typeof data === 'object' ? data : { id_kuis: data }),
   getAttempt: (id) => API.get(`/quiz-attempts/${id}`),
   saveAnswer: (attemptId, data) => API.post(`/quiz-attempts/${attemptId}/answers`, data),
-  submitAttempt: (attemptId) => API.post(`/quiz-attempts/${attemptId}/submit`),
+  submitAttempt: (attemptId, data = {}) => API.post(`/quiz-attempts/${attemptId}/submit`, data),
   getAttemptResults: (attemptId) => API.get(`/quiz-attempts/${attemptId}/results`),
   getQuizHistory: (quizId) => API.get(`/quiz-attempts/quiz/${quizId}/history`),
   getUserAttempts: (quizId) => API.get(`/quiz-attempts/quiz/${quizId}/history`),

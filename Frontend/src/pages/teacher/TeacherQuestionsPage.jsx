@@ -6,7 +6,22 @@ import Modal from '../../components/ui/Modal';
 import Badge from '../../components/ui/Badge';
 import Loader from '../../components/ui/Loader';
 import { toast } from '../../components/ui/Toast';
-import { Plus, Edit, Trash2, FileQuestion, Search, Upload, Download } from 'lucide-react';
+import {
+  Plus,
+  Edit,
+  Trash2,
+  FileQuestion,
+  Search,
+  Upload,
+  Download,
+  CircleDot,
+  CheckSquare,
+  FileText,
+  CheckCircle2,
+  Type,
+  X,
+  AlertCircle,
+} from 'lucide-react';
 
 export default function TeacherQuestionsPage() {
   const [search, setSearch] = useState('');
@@ -392,7 +407,7 @@ export default function TeacherQuestionsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingQuestion ? '✏️ Edit Soal' : '➕ Tambah Soal Baru'}
+        title={editingQuestion ? 'Edit Soal' : 'Tambah Soal Baru'}
         size="2xl"
       >
         <div className="space-y-5">
@@ -404,25 +419,29 @@ export default function TeacherQuestionsPage() {
             </div>
             <div className="grid grid-cols-5 gap-2">
               {[
-                { value: 'pilihan_ganda', label: 'Pilihan\nGanda', icon: '○' },
-                { value: 'pilihan_ganda_multiple', label: 'Jawaban\n>1', icon: '☑' },
-                { value: 'essai', label: 'Essai', icon: '✎' },
-                { value: 'benar_salah', label: 'Benar/\nSalah', icon: '✓' },
-                { value: 'isian_singkat', label: 'Isian\nSingkat', icon: '→' },
-              ].map((type) => (
-                <button
-                  key={type.value}
-                  onClick={() => setFormData({ ...formData, jenis_soal: type.value })}
-                  className={`p-3 rounded-lg border-2 transition-all text-center font-semibold text-sm ${
-                    formData.jenis_soal === type.value
-                      ? 'border-purple-500 bg-purple-50 text-purple-900'
-                      : 'border-slate-200 bg-white hover:border-purple-300 text-slate-700'
-                  }`}
-                >
-                  <div className="text-2xl mb-1">{type.icon}</div>
-                  <div className="whitespace-pre-line text-xs leading-tight">{type.label}</div>
-                </button>
-              ))}
+                { value: 'pilihan_ganda', label: 'Pilihan\nGanda', Icon: CircleDot },
+                { value: 'pilihan_ganda_multiple', label: 'Jawaban\n>1', Icon: CheckSquare },
+                { value: 'essai', label: 'Essai', Icon: FileText },
+                { value: 'benar_salah', label: 'Benar/\nSalah', Icon: CheckCircle2 },
+                { value: 'isian_singkat', label: 'Isian\nSingkat', Icon: Type },
+              ].map((type) => {
+                const TypeIcon = type.Icon;
+                return (
+                  <button
+                    key={type.value}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, jenis_soal: type.value })}
+                    className={`p-3 rounded-lg border-2 transition-all text-center font-semibold text-sm ${
+                      formData.jenis_soal === type.value
+                        ? 'border-purple-500 bg-purple-50 text-purple-900'
+                        : 'border-slate-200 bg-white hover:border-purple-300 text-slate-700'
+                    }`}
+                  >
+                    <TypeIcon className="w-5 h-5 mx-auto mb-1.5" />
+                    <div className="whitespace-pre-line text-xs leading-tight">{type.label}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -443,7 +462,11 @@ export default function TeacherQuestionsPage() {
               <p className="text-xs text-slate-500">
                 {formData.pertanyaan.length} / 500 karakter
               </p>
-              {!formData.pertanyaan.trim() && <p className="text-xs text-red-500">⚠️ Wajib diisi</p>}
+              {!formData.pertanyaan.trim() && (
+                <p className="text-xs text-red-500 inline-flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" /> Wajib diisi
+                </p>
+              )}
             </div>
           </div>
 
@@ -473,6 +496,7 @@ export default function TeacherQuestionsPage() {
                     />
                     {formData.options.length > 2 && (
                       <button
+                        type="button"
                         onClick={() => {
                           const newOptions = formData.options.filter((_, i) => i !== idx);
                           setFormData({ ...formData, options: newOptions });
@@ -480,7 +504,7 @@ export default function TeacherQuestionsPage() {
                         className="p-2 hover:bg-red-50 rounded text-red-600 font-bold hover:text-red-700"
                         title="Hapus opsi"
                       >
-                        ✕
+                        <X className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -511,8 +535,8 @@ export default function TeacherQuestionsPage() {
                 className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
               >
                 <option value="">-- Pilih Jawaban --</option>
-                <option value="Benar">✓ Benar</option>
-                <option value="Salah">✗ Salah</option>
+                <option value="Benar"> Benar</option>
+                <option value="Salah"> Salah</option>
               </select>
             ) : formData.jenis_soal === 'essai' ? (
               <div className="space-y-3">
@@ -524,7 +548,7 @@ export default function TeacherQuestionsPage() {
                   className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 resize-none bg-white"
                 />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
-                  <p className="text-xs text-blue-900 font-semibold">💡 Tips:</p>
+                  <p className="text-xs text-blue-900 font-semibold"> Tips:</p>
                   <p className="text-xs text-blue-800">• Auto-graded 50% jika mengandung kata kunci ini</p>
                   <p className="text-xs text-blue-800">• 50% sisanya untuk penilaian manual oleh Anda</p>
                 </div>
@@ -539,7 +563,7 @@ export default function TeacherQuestionsPage() {
                   className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono text-sm bg-white"
                 />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
-                  <p className="text-xs text-blue-900 font-semibold">💡 Tips:</p>
+                  <p className="text-xs text-blue-900 font-semibold"> Tips:</p>
                   <p className="text-xs text-blue-800">• Format: ["A","B","D"] - Minimum 2 jawaban benar</p>
                   <p className="text-xs text-blue-800">• Siswa harus pilih SEMUA jawaban benar untuk skor penuh</p>
                 </div>
@@ -557,7 +581,7 @@ export default function TeacherQuestionsPage() {
                 className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
               />
             )}
-            {!formData.kunci_jawaban.trim() && <p className="text-xs text-red-500 mt-2">⚠️ Wajib diisi</p>}
+            {!formData.kunci_jawaban.trim() && <p className="text-xs text-red-500 mt-2"> Wajib diisi</p>}
           </div>
 
           {/* Pembahasan */}
@@ -581,7 +605,7 @@ export default function TeacherQuestionsPage() {
               Batal
             </Button>
             <Button variant="primary" onClick={handleSaveQuestion} className="flex-1" size="lg">
-              {editingQuestion ? '✓ Update Soal' : '✓ Simpan Soal Baru'}
+              {editingQuestion ? ' Update Soal' : ' Simpan Soal Baru'}
             </Button>
           </div>
         </div>

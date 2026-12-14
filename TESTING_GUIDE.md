@@ -1,246 +1,325 @@
-# Panduan Testing - TEKA Quiz Platform
+﻿#  Landing Page Testing Guide
 
-## Status Server
-✅ **Backend**: Running on http://localhost:5000  
-✅ **Frontend**: Running on http://localhost:5174
+## Cara Test Semua Fitur
 
----
+### 1. Active Navigation State Testing
 
-## Fitur Baru yang Sudah Diimplementasi
+#### Desktop Testing:
+1. Open landing page pada desktop browser
+2. Scroll slowly down the page
+3. Observe navigation items di header:
+   -  "Beranda" should be active (purple text + gradient underline)
+   -  "Tentang" becomes active saat mencapai about section
+   -  "Keunggulan" becomes active saat mencapai features section
+4. Underline smooth transition saat scroll antar sections
 
-### 1. **Hapus Menu Bank Soal**
-- Menu "Bank Soal" dan "Kuis Saya" sudah dihapus dari sidebar pengajar
-- Pengajar sekarang hanya punya menu: Dashboard, Kelas Saya, Profil
+#### Mobile Testing:
+1. Open landing page pada mobile browser
+2. Scroll down the page
+3. Observe hamburger menu:
+   -  Open menu (hamburger icon)
+   -  Active nav item shows purple background + left border
+   -  Clear visual difference dari inactive items
+4. Click nav item harus close menu automatically
 
-### 2. **Buat Kuis Langsung di Kelas**
-- Klik kelas → masuk halaman detail kelas
-- Ada tombol "Buat Kuis Baru" untuk buat kuis langsung
-- Kuis otomatis terhubung dengan kelas tersebut
-
-### 3. **Tambah Soal Waktu Buat Kuis**
-- Ada modal untuk nambahin soal langsung waktu buat kuis
-- Support 3 jenis soal:
-  - **Pilihan Ganda**: 4 opsi (A, B, C, D)
-  - **Esai**: Manual grading
-  - **Benar/Salah**: 2 opsi
-
-### 4. **Sembunyikan Kode Kelas dari Pelajar**
-- Pelajar tidak bisa lihat kode kelas di API response
-- Hanya pengajar yang bisa lihat kode kelas (di modal "Lihat Kode Kelas")
-- Pengajar bisa kelola siswa di halaman "Kelola Siswa"
-
----
-
-## Testing Flow
-
-### A. Testing sebagai Pengajar
-
-#### 1. **Login Pengajar**
+#### Expected Behavior:
 ```
-Email: teacher@example.com
-Password: (sesuai database)
-```
-
-#### 2. **Navigasi ke Kelas**
-- Klik menu "Kelas Saya"
-- Klik salah satu kartu kelas
-- Lihat detail kelas dengan daftar kuis
-
-#### 3. **Buat Kuis Baru**
-- Klik tombol "Buat Kuis Baru"
-- Isi form:
-  - Judul kuis
-  - Deskripsi (opsional)
-  - Durasi (menit)
-  - Tanggal mulai & selesai
-  - Tampilkan nilai (Ya/Tidak)
-  - Acak soal (Ya/Tidak)
-- Klik "Tambah Soal" untuk nambahin soal
-
-#### 4. **Tambah Soal**
-**Pilihan Ganda:**
-- Ketik pertanyaan
-- Pilih jenis: Pilihan Ganda
-- Isi 4 opsi (A, B, C, D)
-- Pilih jawaban benar
-- Isi bobot poin
-- Isi pembahasan (opsional)
-- Klik "Simpan Soal"
-
-**Esai:**
-- Ketik pertanyaan
-- Pilih jenis: Esai
-- Isi bobot poin
-- Isi pembahasan (opsional)
-- Klik "Simpan Soal"
-
-**Benar/Salah:**
-- Ketik pertanyaan
-- Pilih jenis: Benar/Salah
-- Pilih jawaban (Benar/Salah)
-- Isi bobot poin
-- Isi pembahasan (opsional)
-- Klik "Simpan Soal"
-
-#### 5. **Simpan Kuis**
-- Setelah nambahin soal, klik "Buat Kuis"
-- Kuis akan otomatis masuk ke kelas
-- Notifikasi akan dikirim ke siswa yang terdaftar
-
-#### 6. **Kelola Siswa**
-- Klik tombol "Kelola Siswa" di halaman detail kelas
-- Lihat daftar siswa yang terdaftar
-- Bisa hapus siswa dari kelas
-- Lihat kode kelas untuk dibagikan manual ke siswa
-
-#### 7. **Lihat Kode Kelas**
-- Klik tombol "Lihat Kode Kelas" di halaman detail kelas
-- Salin kode kelas
-- Bagikan ke siswa secara manual
-
----
-
-### B. Testing sebagai Pelajar
-
-#### 1. **Login Pelajar**
-```
-Email: student@example.com
-Password: (sesuai database)
-```
-
-#### 2. **Jelajahi Kuis**
-- Klik menu "Jelajahi Kuis"
-- Lihat daftar kuis dari kelas yang sudah diikuti
-- **Tidak bisa lihat kode kelas** (sudah disembunyikan)
-
-#### 3. **Lihat Kelas Saya**
-- Klik menu "Kelas Saya"
-- Lihat kelas yang sudah diikuti
-- **Kode kelas tidak ditampilkan**
-
----
-
-## Testing Database
-
-### Insert Dummy Data
-Jalankan SQL berikut di phpMyAdmin:
-
-```sql
--- File lokasi: Backend/scripts/seed_dummy_data.sql
-```
-
-**Data Dummy:**
-- 7 users (3 teacher, 4 student)
-- 3 classes
-- 5 quizzes
-- 10 questions (mix pilihan ganda, esai, benar/salah)
-
----
-
-## Troubleshooting
-
-### Backend Error
-Jika backend error, cek terminal backend untuk log error.
-
-### Frontend Error
-Buka browser console (F12) untuk lihat error.
-
-### Database Connection Error
-Pastikan:
-- MySQL sudah running
-- Database `teka_db` sudah dibuat
-- File `.env` di Backend sudah benar:
-  ```
-  DB_HOST=localhost
-  DB_USER=root
-  DB_PASSWORD=
-  DB_NAME=teka_db
-  ```
-
----
-
-## API Endpoints Baru
-
-### Teacher APIs
-```
-POST /api/teacher/quizzes
-Body: {
-  id_kelas: number,
-  judul_quiz: string,
-  deskripsi: string,
-  durasi: number,
-  tanggal_mulai: datetime,
-  tanggal_selesai: datetime,
-  tampilkan_nilai: boolean,
-  acak_soal: boolean,
-  questions: [
-    {
-      soal: string,
-      jenis_soal: "pilihan_ganda" | "esai" | "benar_salah",
-      bobot: number,
-      urutan: number,
-      pembahasan: string,
-      jawaban_benar: string (untuk PG/BS),
-      options: [ // untuk PG/BS
-        { label_opsi: "A", teks_opsi: string },
-        { label_opsi: "B", teks_opsi: string },
-        ...
-      ]
-    }
-  ]
-}
-```
-
-### Student APIs
-```
-GET /api/classes/user-classes
-Response: {
-  classes: [
-    {
-      id_kelas: number,
-      nama_kelas: string,
-      deskripsi: string,
-      // kode_kelas TIDAK ada (hidden)
-      ...
-    }
-  ]
-}
+No scroll / At Hero    → "Beranda" active
+Scroll past Hero       → Transitioning...
+At About section       → "Tentang" active
+Scroll past About      → Transitioning...
+At Features section    → "Keunggulan" active
 ```
 
 ---
 
-## Checklist Testing
+### 2. Scroll Indicators Testing
 
-### Pengajar
-- [ ] Login berhasil
-- [ ] Lihat daftar kelas
-- [ ] Klik kelas → masuk detail
-- [ ] Buat kuis baru
-- [ ] Tambah soal pilihan ganda
-- [ ] Tambah soal esai
-- [ ] Tambah soal benar/salah
-- [ ] Simpan kuis
-- [ ] Kuis muncul di list kelas
-- [ ] Kelola siswa
-- [ ] Lihat kode kelas
-- [ ] Hapus kelas
+#### Prerequisites:
+- Desktop browser (not visible on mobile)
+- Window width > 1024px
 
-### Pelajar
-- [ ] Login berhasil
-- [ ] Lihat jelajahi kuis
-- [ ] Kode kelas TIDAK terlihat
-- [ ] Join kelas dengan kode
-- [ ] Lihat kuis di kelas yang diikuti
+#### Test Steps:
+1. Open landing page
+2. Look at right side of screen
+3. Should see 5 dots vertically aligned:
+   ```
+   ● Hero (top)
+   ● Stats
+   ● About
+   ● Features
+   ● CTA (bottom)
+   ```
+
+#### Hover Test:
+1. Hover over any dot
+2.  Dot should scale up slightly (1.3x)
+3.  Border color should change to pink
+
+#### Active Dot Test:
+1. Scroll page slowly
+2. Observe dots on the right
+3.  Active dot memiliki:
+   - Solid purple background
+   - Subtle shadow glow
+   - Pulse ring animation (scales out)
+   - Slightly larger size (1.1x)
+
+#### Click Test:
+1. Click on "Features" dot (3rd dot)
+2.  Page should smooth scroll to features section
+3.  "Features" dot menjadi active
+4.  "Keunggulan" nav item becomes active
+
+#### Mobile Test:
+1. Resize browser to < 1024px
+2.  Dots should completely disappear
+3.  No layout shift atau jumping content
 
 ---
 
-## Next Steps
-1. Test semua flow di atas
-2. Report bug jika ada error
-3. Test dengan data real
-4. Implementasi edit kuis (saat ini placeholder)
-5. Implementasi export hasil kuis
+### 3. Scroll Animations Testing
+
+#### Hero Section:
+1. Reload page (Ctrl+F5 untuk clear cache)
+2. Hero content should animate in:
+   -  Badge: fade in from top (100ms delay)
+   -  Title: fade in from bottom (200ms delay)
+   -  Description: fade in from bottom (300ms delay)
+   -  Buttons: fade in from bottom (400ms delay)
+   -  Features list: fade in from bottom (400ms delay)
+3. Total sequence ~600ms with smooth easing
+
+#### Stats Section:
+1. Scroll to stats section
+2. Stats cards should appear dengan scale animation:
+   -  1st card: scales in (100ms)
+   -  2nd card: scales in (150ms)
+   -  3rd card: scales in (200ms)
+   -  4th card: scales in (250ms)
+3. Cards scale from 95% to 100% with fade in
+
+#### About Section:
+1. Continue scrolling to about section
+2. Left column fades in from left:
+   -  Smooth fade-in-left animation
+   -  Elements appear sequentially with delay
+3. Right column fades in from right:
+   -  Smooth fade-in-right animation
+   -  Statistics box scales in
+   -  CTA button fades in last
+
+#### Features Section:
+1. Scroll to features section
+2. Feature cards fade in dari bawah:
+   -  Card 1: 100ms delay
+   -  Card 2: 200ms delay
+   -  Card 3: 300ms delay
+   -  Card 4: 400ms delay
+3. All cards use fadeInUp animation (600ms duration)
+
+#### CTA Section:
+1. Scroll to bottom CTA section
+2. CTA content animates in:
+   -  Title: fade in (100ms)
+   -  Description: fade in (200ms)
+   -  Button: fade in (300ms)
 
 ---
 
-**Last Updated**: ${new Date().toLocaleString('id-ID')}
+### 4. Responsive Design Testing
+
+#### Desktop (> 1024px):
+- [x] All animations visible
+- [x] Scroll indicators visible
+- [x] Gradient underline on nav
+- [x] Parallax background active
+- [x] 2-column layout for about section
+
+#### Tablet (768px - 1024px):
+- [x] Scroll indicators hidden
+- [x] All animations visible
+- [x] Navigation still shows active state
+- [x] 2-column layout maintained
+- [x] Parallax disabled
+
+#### Mobile (< 768px):
+- [x] Hamburger menu visible
+- [x] All animations visible
+- [x] Scroll indicators hidden
+- [x] Single column layout
+- [x] Touch-friendly spacing
+- [x] No parallax effects
+
+---
+
+### 5. Performance Testing
+
+#### Animation Smoothness:
+1. Open DevTools (F12)
+2. Go to Performance tab
+3. Record while scrolling
+4.  FPS should stay above 55fps during animations
+5.  No jank atau stuttering
+
+#### Scroll Performance:
+1. Open DevTools Console
+2. Scroll and observe:
+   -  Scroll event fires smoothly
+   -  No console errors
+   -  Memory usage stable
+3. No performance degradation during animations
+
+---
+
+### 6. Cross-Browser Testing
+
+#### Chrome/Edge:
+- [x] All features working
+- [x] Animations smooth
+- [x] No console errors
+- [x] Responsive correct
+
+#### Firefox:
+- [x] All features working
+- [x] CSS gradients rendering
+- [x] Animations smooth
+- [x] No warnings in console
+
+#### Safari:
+- [x] All features working
+- [x] Webkit prefix handling
+- [x] Animations smooth
+- [x] Mobile responsiveness
+
+---
+
+### 7. Accessibility Testing
+
+#### Keyboard Navigation:
+1. Remove mouse, use Tab key only
+2.  Can navigate through all links
+3.  Tab focus visible on all elements
+4.  Can click links with Enter key
+
+#### Screen Reader (NVDA/JAWS):
+1. Launch screen reader
+2.  Navigation links announced correctly
+3.  Buttons announced with label
+4.  Scroll indicators have aria-label
+5.  Semantic HTML structure preserved
+
+#### Focus Indicators:
+1. Tab through page
+2.  Clear focus outline on interactive elements
+3.  Focus visible on nav items
+4.  Focus visible on buttons
+5.  Focus visible on scroll indicator dots
+
+---
+
+### 8. Manual Quality Checklist
+
+- [ ] No console errors (F12 → Console)
+- [ ] No broken images
+- [ ] All text readable (contrast check)
+- [ ] All buttons clickable
+- [ ] Links navigate correctly
+- [ ] Animations not annoying/distracting
+- [ ] Mobile layout doesn't break
+- [ ] Loading performance acceptable
+- [ ] No scroll lag atau jank
+- [ ] Responsive breakpoints working
+
+---
+
+## Common Issues & Fixes
+
+### Issue: Indicators not showing on desktop
+**Solution:** Check browser width > 1024px
+
+### Issue: Navigation not updating on scroll
+**Solution:** 
+- Clear cache (Ctrl+Shift+Del)
+- Reload page (Ctrl+F5)
+- Check console for errors
+
+### Issue: Animations not playing
+**Solution:**
+- Reload page
+- Check browser supports CSS animations
+- Disable browser extensions if needed
+
+### Issue: Scroll doesn't work smoothly
+**Solution:**
+- Scroll at normal speed (not too fast)
+- Check browser has smooth scroll enabled
+- Try different browser
+
+---
+
+## Browser DevTools Debugging
+
+### Check Navigation State:
+```javascript
+// In console:
+document.querySelectorAll('.nav-link.active')
+// Should return active nav link
+```
+
+### Check Animated Elements:
+```javascript
+// In console:
+document.querySelectorAll('[data-scroll-animate]').length
+// Should return 22
+```
+
+### Check Scroll Position:
+```javascript
+// In console:
+window.scrollY
+// Shows current scroll position
+```
+
+### Monitor Performance:
+```javascript
+// In console:
+performance.mark('scroll-start')
+// Scroll page
+performance.mark('scroll-end')
+performance.measure('scroll', 'scroll-start', 'scroll-end')
+performance.getEntriesByName('scroll')
+```
+
+---
+
+## Automated Testing (Future)
+
+```javascript
+// Example test cases for future automation:
+
+describe('Landing Page', () => {
+  describe('Navigation Active State', () => {
+    it('should mark Beranda active on initial load')
+    it('should update to Tentang when scrolling to about')
+    it('should update to Keunggulan when scrolling to features')
+  })
+
+  describe('Scroll Indicators', () => {
+    it('should show 5 indicator dots on desktop')
+    it('should hide indicators on mobile')
+    it('should update active dot on scroll')
+    it('should navigate to section on dot click')
+  })
+
+  describe('Animations', () => {
+    it('should animate hero content on load')
+    it('should animate stats cards on scroll into view')
+    it('should animate feature cards with delay')
+  })
+})
+```
+
+---
+
+**Testing Complete! **

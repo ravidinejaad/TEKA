@@ -1,23 +1,23 @@
-# CHANGELOG - Access Control & Dummy Data
+﻿# CHANGELOG - Access Control & Dummy Data
 
 **Tanggal:** Revisi 4 - Access Control Update  
 **Tipe:** Security & Data Enhancement
 
 ---
 
-## 📋 RINGKASAN PERUBAHAN
+##  RINGKASAN PERUBAHAN
 
 ### **1. Hilangkan Akses Umum ke Kuis**
-❌ **BEFORE:** Semua kuis bisa diakses oleh siapa saja (umum)  
-✅ **AFTER:** Hanya student yang terdaftar di kelas bisa akses kuis dari kelas tersebut
+ **BEFORE:** Semua kuis bisa diakses oleh siapa saja (umum)  
+ **AFTER:** Hanya student yang terdaftar di kelas bisa akses kuis dari kelas tersebut
 
 ### **2. Data Dummy untuk Testing**
-✅ **ADDED:** File SQL dengan 7 users, 3 kelas, 5 kuis, 10 soal
-✅ **READY:** Data siap digunakan untuk testing complete flow
+ **ADDED:** File SQL dengan 7 users, 3 kelas, 5 kuis, 10 soal
+ **READY:** Data siap digunakan untuk testing complete flow
 
 ---
 
-## 🔐 PERUBAHAN ACCESS CONTROL
+## � PERUBAHAN ACCESS CONTROL
 
 ### **QuizzesPage.jsx** (`Frontend/src/pages/public/QuizzesPage.jsx`)
 
@@ -41,7 +41,7 @@ const allQuizzes = [];
 classes.forEach((cls) => {
   if (cls.quizzes && Array.isArray(cls.quizzes)) {
     cls.quizzes.forEach((quiz) => {
-      // ✅ Filter: Hanya published
+      //  Filter: Hanya published
       if (quiz.status === 'published') {
         allQuizzes.push({ ...quiz, nama_kelas: cls.nama_kelas });
       }
@@ -67,7 +67,7 @@ if (filterType === 'published') {
 
 #### **AFTER:**
 ```javascript
-// ❌ Filter tab dihapus
+//  Filter tab dihapus
 // Student hanya bisa lihat published, jadi tidak perlu filter tab
 ```
 
@@ -108,15 +108,15 @@ if (filterType === 'published') {
 
 ---
 
-## 🗄️ DUMMY DATA STRUCTURE
+## � DUMMY DATA STRUCTURE
 
 ### **File:** `Backend/scripts/seed_dummy_data.sql`
 
 ### **Contents:**
 
 ```
-📊 DUMMY DATA:
-├── 👥 Users (7)
+ DUMMY DATA:
+├── � Users (7)
 │   ├── Teachers (2)
 │   │   ├── Pak Budi (budi.teacher@teka.com)
 │   │   └── Bu Ani (ani.teacher@teka.com)
@@ -127,12 +127,12 @@ if (filterType === 'published') {
 │       ├── Dewi (dewi@student.com)
 │       └── Andi (andi@student.com)
 │
-├── 🎓 Classes (3)
+├── � Classes (3)
 │   ├── Matematika 10A (MTK10A) - Pak Budi
 │   ├── Matematika 10B (MTK10B) - Pak Budi
 │   └── Bahasa Indonesia 10A (BIND10) - Bu Ani
 │
-├── 🔗 Class Members (Enrollments)
+├── � Class Members (Enrollments)
 │   ├── MTK10A: Ahmad, Siti
 │   ├── MTK10B: Rudi, Dewi
 │   └── BIND10: Ahmad, Siti, Andi
@@ -141,7 +141,7 @@ if (filterType === 'published') {
 │   ├── Matematika: 8 soal
 │   └── Bahasa Indonesia: 2 soal
 │
-└── 📝 Quizzes (5)
+└──  Quizzes (5)
     ├── Published (4)
     │   ├── Ulangan Aljabar (MTK10A)
     │   ├── Latihan Geometri (MTK10A) - kode: GEO123
@@ -153,17 +153,17 @@ if (filterType === 'published') {
 
 ---
 
-## 🎯 ACCESS MATRIX
+##  ACCESS MATRIX
 
 ### **Student Access Table:**
 
 | Student | MTK 10A | MTK 10B | BIND 10A | Total Kuis |
 |---------|---------|---------|----------|------------|
-| **Ahmad**   | ✅ 2 kuis | ❌ 0 | ✅ 1 kuis | **3** |
-| **Siti**    | ✅ 2 kuis | ❌ 0 | ✅ 1 kuis | **3** |
-| **Rudi**    | ❌ 0 | ✅ 1 kuis | ❌ 0 | **1** |
-| **Dewi**    | ❌ 0 | ✅ 1 kuis | ❌ 0 | **1** |
-| **Andi**    | ❌ 0 | ❌ 0 | ✅ 1 kuis | **1** |
+| **Ahmad**   |  2 kuis |  0 |  1 kuis | **3** |
+| **Siti**    |  2 kuis |  0 |  1 kuis | **3** |
+| **Rudi**    |  0 |  1 kuis |  0 | **1** |
+| **Dewi**    |  0 |  1 kuis |  0 | **1** |
+| **Andi**    |  0 |  0 |  1 kuis | **1** |
 
 ### **Quiz Visibility:**
 
@@ -177,15 +177,15 @@ if (filterType === 'published') {
 
 ---
 
-## 🔒 SECURITY RULES
+## � SECURITY RULES
 
 ### **Frontend Rules:**
-1. ✅ `QuizzesPage` hanya fetch kuis dari `classAPI.getAll()` (enrolled classes)
-2. ✅ Hanya tampilkan kuis dengan `status = 'published'`
-3. ✅ Student tidak bisa lihat draft quiz
+1.  `QuizzesPage` hanya fetch kuis dari `classAPI.getAll()` (enrolled classes)
+2.  Hanya tampilkan kuis dengan `status = 'published'`
+3.  Student tidak bisa lihat draft quiz
 
 ### **Backend Rules (Existing):**
-1. ✅ `getQuizDetail()` sudah check membership:
+1.  `getQuizDetail()` sudah check membership:
    ```javascript
    const isMember = await queryOne(
      'SELECT id_anggota FROM class_members WHERE id_kelas = ? AND id_user = ?',
@@ -197,7 +197,7 @@ if (filterType === 'published') {
    }
    ```
 
-2. ✅ Student tidak bisa akses unpublished quiz:
+2.  Student tidak bisa akses unpublished quiz:
    ```javascript
    if (req.user.role === 'student') {
      if (quiz.status !== 'published') {
@@ -208,44 +208,44 @@ if (filterType === 'published') {
 
 ---
 
-## 📊 TESTING SCENARIOS
+##  TESTING SCENARIOS
 
 ### **Scenario 1: Ahmad Login**
 ```
-✅ Login: ahmad@student.com
-✅ Enrolled: MTK10A, BIND10
-✅ Sees: 3 published quizzes
+ Login: ahmad@student.com
+ Enrolled: MTK10A, BIND10
+ Sees: 3 published quizzes
    - Ulangan Aljabar (MTK10A)
    - Latihan Geometri (MTK10A)
    - Kuis Tata Bahasa (BIND10)
-❌ Does NOT see:
+ Does NOT see:
    - Ujian Tengah Semester (not member of MTK10B)
    - Latihan Trigonometri (draft)
 ```
 
 ### **Scenario 2: Rudi Login**
 ```
-✅ Login: rudi@student.com
-✅ Enrolled: MTK10B only
-✅ Sees: 1 published quiz
+ Login: rudi@student.com
+ Enrolled: MTK10B only
+ Sees: 1 published quiz
    - Ujian Tengah Semester (MTK10B)
-❌ Does NOT see:
+ Does NOT see:
    - Any quizzes from MTK10A
    - Any quizzes from BIND10
 ```
 
 ### **Scenario 3: Pak Budi (Teacher)**
 ```
-✅ Login: budi.teacher@teka.com
-✅ Teaches: MTK10A, MTK10B
-✅ Sees: ALL quizzes he created
+ Login: budi.teacher@teka.com
+ Teaches: MTK10A, MTK10B
+ Sees: ALL quizzes he created
    - Including drafts
    - From both classes
 ```
 
 ---
 
-## 🚀 CARA TESTING
+##  CARA TESTING
 
 ### **1. Insert Dummy Data:**
 ```bash
@@ -295,22 +295,22 @@ Expected:
 ### **6. Test Quiz Access:**
 ```
 Ahmad tries to access Ujian Tengah Semester (MTK10B):
-❌ Expected: 403 Forbidden
-❌ Message: "Anda bukan anggota kelas ini"
+ Expected: 403 Forbidden
+ Message: "Anda bukan anggota kelas ini"
 ```
 
 ---
 
-## 📝 FILES MODIFIED
+##  FILES MODIFIED
 
 ```
-✏️  Frontend/src/pages/public/QuizzesPage.jsx
+✏  Frontend/src/pages/public/QuizzesPage.jsx
     - Filter hanya published quizzes
     - Hapus filter tabs
     - Update stats labels
     - Update description
 
-✨  Backend/scripts/seed_dummy_data.sql (NEW)
+  Backend/scripts/seed_dummy_data.sql (NEW)
     - 7 users
     - 3 classes
     - 10 questions
@@ -320,20 +320,20 @@ Ahmad tries to access Ujian Tengah Semester (MTK10B):
 
 ---
 
-## ✅ BUILD STATUS
+##  BUILD STATUS
 
 ```bash
-✓ Frontend Build: SUCCESS
-✓ Time: 6.27s
-✓ Modules: 2,438
-✓ Bundle: 479.72 KB (gzip: 130.82 KB)
-✓ Warnings: 0
-✓ Errors: 0
+ Frontend Build: SUCCESS
+ Time: 6.27s
+ Modules: 2,438
+ Bundle: 479.72 KB (gzip: 130.82 KB)
+ Warnings: 0
+ Errors: 0
 ```
 
 ---
 
-## 📚 DOCUMENTATION ADDED
+##  DOCUMENTATION ADDED
 
 1. **CARA_INSERT_DUMMY_DATA.md**
    - Panduan lengkap insert dummy data
@@ -347,39 +347,39 @@ Ahmad tries to access Ujian Tengah Semester (MTK10B):
 
 ---
 
-## 🎉 BENEFITS
+##  BENEFITS
 
 ### **Security:**
-✅ Student tidak bisa akses kuis kelas lain  
-✅ Student tidak bisa lihat draft quiz  
-✅ Proper authorization check di backend
+ Student tidak bisa akses kuis kelas lain  
+ Student tidak bisa lihat draft quiz  
+ Proper authorization check di backend
 
 ### **UX:**
-✅ Student hanya lihat kuis relevan  
-✅ Tidak bingung dengan kuis yang tidak bisa diakses  
-✅ UI lebih clean (tanpa filter tabs yang tidak perlu)
+ Student hanya lihat kuis relevan  
+ Tidak bingung dengan kuis yang tidak bisa diakses  
+ UI lebih clean (tanpa filter tabs yang tidak perlu)
 
 ### **Testing:**
-✅ Data dummy lengkap untuk testing  
-✅ Multiple scenarios covered  
-✅ Ready untuk demo
+ Data dummy lengkap untuk testing  
+ Multiple scenarios covered  
+ Ready untuk demo
 
 ---
 
-## 🔧 NEXT STEPS
+##  NEXT STEPS
 
-1. ✅ Insert dummy data ke database
-2. ✅ Run backend & frontend
-3. ✅ Login sebagai Ahmad
-4. ✅ Verifikasi hanya lihat 3 kuis
-5. ✅ Login sebagai Rudi
-6. ✅ Verifikasi hanya lihat 1 kuis
-7. ✅ Test akses quiz dengan kode
-8. ✅ Test complete quiz flow
+1.  Insert dummy data ke database
+2.  Run backend & frontend
+3.  Login sebagai Ahmad
+4.  Verifikasi hanya lihat 3 kuis
+5.  Login sebagai Rudi
+6.  Verifikasi hanya lihat 1 kuis
+7.  Test akses quiz dengan kode
+8.  Test complete quiz flow
 
 ---
 
-**Status:** ✅ **READY TO TEST**  
+**Status:**  **READY TO TEST**  
 **Version:** Revisi 4 - Access Control & Dummy Data  
 **Security:** Enhanced  
 **Data:** Complete

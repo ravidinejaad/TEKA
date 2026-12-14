@@ -1,9 +1,9 @@
-# Implementasi Rata-rata Skor Pelajar di Riwayat Kuis
+﻿# Implementasi Rata-rata Skor Pelajar di Riwayat Kuis
 
-## 📋 Ringkasan
+##  Ringkasan
 Telah berhasil mengimplementasikan fitur rata-rata skor pelajar (student average score) di halaman riwayat kuis untuk akun pelajar dengan visualisasi lengkap dan fungsionalitas penuh.
 
-## ✅ Fitur yang Diimplementasikan
+##  Fitur yang Diimplementasikan
 
 ### 1. **Summary Statistics Cards**
 Menampilkan 3 kartu statistik utama:
@@ -15,10 +15,10 @@ Menampilkan 3 kartu statistik utama:
 - Progress bar dinamis untuk rata-rata skor di card summary
 - Progress bar untuk setiap item kuis di daftar riwayat
 - Warna berubah berdasarkan nilai:
-  - 🟢 **Hijau** (≥80): Sangat Baik
-  - 🔵 **Biru** (60-80): Baik
-  - 🟡 **Kuning** (40-60): Cukup
-  - 🔴 **Merah** (<40): Perlu Latihan
+  - � **Hijau** (≥80): Sangat Baik
+  - � **Biru** (60-80): Baik
+  - � **Kuning** (40-60): Cukup
+  - � **Merah** (<40): Perlu Latihan
 
 ### 3. **Detail Per Kuis**
 Setiap item kuis menampilkan:
@@ -34,7 +34,7 @@ Setiap item kuis menampilkan:
 - Formula: `AVG(skor) = SUM(semua_skor) / jumlah_kuis`
 - Data diambil dari endpoint backend: `GET /api/results/user/history`
 
-## 🔧 Implementasi Teknis
+##  Implementasi Teknis
 
 ### Frontend - File yang Dimodifikasi
 **File**: `c:\Codingan\Teka\Frontend\src\pages\dashboard\HistoryPage.jsx`
@@ -113,7 +113,7 @@ GROUP BY qa.id_percobaan
 ORDER BY qa.waktu_kirim DESC
 ```
 
-## 🎨 UI/UX Features
+##  UI/UX Features
 
 ### 1. **Responsive Design**
 - Desktop: 3 kolom summary cards
@@ -138,7 +138,7 @@ Setiap kuis menampilkan:
 - Badge jumlah jawaban benar dengan background khusus
 - Badge status penilaian dengan warna sesuai skor
 
-## 📊 Kalkulasi & Formula
+##  Kalkulasi & Formula
 
 ### Rata-rata Skor
 ```
@@ -157,7 +157,7 @@ Rata-rata = (85 + 90 + 75) / 3 = 83.33 ≈ 83
 - **Cukup**: 40 - 59
 - **Perlu Latihan**: 0 - 39
 
-## 🚀 Cara Menggunakan
+##  Cara Menggunakan
 
 ### Bagi Pelajar:
 1. Login dengan akun pelajar
@@ -174,7 +174,7 @@ Rata-rata = (85 + 90 + 75) / 3 = 83.33 ≈ 83
 - **Rata-rata Skor Medium (60-80)**: Performa baik, ada ruang untuk improvement
 - **Rata-rata Skor Rendah (<60)**: Perlu lebih banyak latihan dan review
 
-## 📝 Data yang Ditampilkan
+##  Data yang Ditampilkan
 
 ### Summary Level:
 ```
@@ -192,14 +192,14 @@ Skor: 85 (Baik)
 Progress: 85% (visualisasi bar)
 ```
 
-## 🔄 Refresh Data
+##  Refresh Data
 
 User dapat menekan tombol "Refresh" untuk:
 - Memperbarui data dari server
 - Melihat kuis terbaru yang telah diselesaikan
 - Merefresh statistik rata-rata skor
 
-## ✨ Enhancements Masa Depan
+##  Enhancements Masa Depan
 
 Rekomendasi fitur tambahan yang bisa diimplementasikan:
 1. **Grafik Trend**: Visualisasi perubahan skor dari waktu ke waktu
@@ -209,19 +209,19 @@ Rekomendasi fitur tambahan yang bisa diimplementasikan:
 5. **Export**: Download laporan riwayat dalam format PDF/Excel
 6. **Certificates**: Badge/sertifikat untuk mencapai milestone tertentu
 
-## 🐛 Testing
+## � Testing
 
 ### Test Cases yang Sudah Dicakup:
-1. ✅ Display rata-rata skor dengan benar
-2. ✅ Progress bar muncul dan menampilkan persentase yang tepat
-3. ✅ Warna progress bar berubah sesuai skor
-4. ✅ Setiap kuis menampilkan detail lengkap
-5. ✅ Refresh button berfungsi
-6. ✅ Empty state tampil ketika tidak ada riwayat
-7. ✅ Format tanggal lokal Indonesia
-8. ✅ Responsive design pada berbagai ukuran layar
+1.  Display rata-rata skor dengan benar
+2.  Progress bar muncul dan menampilkan persentase yang tepat
+3.  Warna progress bar berubah sesuai skor
+4.  Setiap kuis menampilkan detail lengkap
+5.  Refresh button berfungsi
+6.  Empty state tampil ketika tidak ada riwayat
+7.  Format tanggal lokal Indonesia
+8.  Responsive design pada berbagai ukuran layar
 
-## 📦 Dependencies
+## � Dependencies
 
 Tidak ada dependencies baru yang ditambahkan. Menggunakan:
 - React Hooks (useState, useEffect)
@@ -230,9 +230,9 @@ Tidak ada dependencies baru yang ditambahkan. Menggunakan:
 - Lucide Icons (icons)
 - API calls via resultAPI dari utils/api.js
 
-## 🎯 Status Implementasi
+##  Status Implementasi
 
-**Status**: ✅ COMPLETE
+**Status**:  COMPLETE
 
 Fitur rata-rata skor pelajar telah sepenuhnya diimplementasikan, diuji, dan siap untuk production use.
 

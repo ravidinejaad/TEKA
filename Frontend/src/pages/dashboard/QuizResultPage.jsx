@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   CheckCircle,
@@ -31,21 +31,21 @@ export default function QuizResultPage() {
   const fetchResult = async () => {
     setLoading(true);
     try {
-      console.log('🔍 Fetching result for attempt ID:', attemptId);
+      console.log(' Fetching result for attempt ID:', attemptId);
       
       const response = await quizAttemptAPI.getResult(attemptId);
-      console.log('✅ Result response:', response);
+      console.log(' Result response:', response);
       
       if (!response.success) {
         throw new Error(response.message || 'Gagal memuat hasil');
       }
       
       const resultData = response.data;
-      console.log('🎯 Result data:', resultData);
+      console.log(' Result data:', resultData);
       setResult(resultData);
       
     } catch (error) {
-      console.error('❌ Error fetching result:', error);
+      console.error(' Error fetching result:', error);
       toast.error(error.message || 'Gagal memuat hasil quiz');
       
       setTimeout(() => {
@@ -105,10 +105,10 @@ export default function QuizResultPage() {
   };
 
   const getScoreMessage = (score) => {
-    if (score >= 80) return 'Luar Biasa! 🎉';
-    if (score >= 60) return 'Bagus! 👍';
-    if (score >= 40) return 'Cukup Baik 👌';
-    return 'Tetap Semangat! 💪';
+    if (score >= 80) return 'Luar Biasa!';
+    if (score >= 60) return 'Bagus!';
+    if (score >= 40) return 'Cukup Baik';
+    return 'Tetap Semangat!';
   };
 
   return (
@@ -303,7 +303,7 @@ export default function QuizResultPage() {
                         {ans.pembahasan && (
                           <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
                             <p className="text-xs font-semibold text-purple-700 dark:text-purple-400 mb-1">
-                              💡 Pembahasan:
+                               Pembahasan:
                             </p>
                             <p className="text-purple-900 dark:text-purple-100">
                               {ans.pembahasan}

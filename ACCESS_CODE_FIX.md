@@ -1,4 +1,4 @@
-# ✅ Fix: Kode Akses Salah Bisa Input Lagi
+﻿#  Fix: Kode Akses Salah Bisa Input Lagi
 
 ## Masalah Sebelumnya
 Ketika user input kode akses salah, modal langsung tertutup dan user harus klik "Mulai Kuis" lagi untuk membuka modal.
@@ -12,7 +12,7 @@ Ketika user input kode akses salah, modal langsung tertutup dan user harus klik 
 ```javascript
 // Success - close modal and navigate
 if (attemptId) {
-  setShowAccessCodeModal(false);  // ✅ Tutup modal hanya saat sukses
+  setShowAccessCodeModal(false);  //  Tutup modal hanya saat sukses
   toast.success('Kuis dimulai! Semangat!');
   navigate(`/quiz/play/${attemptId}`);
 }
@@ -23,8 +23,8 @@ catch (error) {
   
   // If wrong access code, keep modal open and reset input
   if (error.response?.status === 403 && quiz.memerlukan_kode) {
-    setAccessCode('');               // ✅ Reset input
-    setShowAccessCodeModal(true);     // ✅ Modal tetap/dibuka kembali
+    setAccessCode('');               //  Reset input
+    setShowAccessCodeModal(true);     //  Modal tetap/dibuka kembali
   }
 }
 ```
@@ -43,7 +43,7 @@ const handleAccessCodeSubmit = () => {
 **Auto Focus:**
 ```jsx
 <input
-  autoFocus  // ✅ Langsung fokus ke input saat modal terbuka
+  autoFocus  //  Langsung fokus ke input saat modal terbuka
   ...
 />
 ```
@@ -53,7 +53,7 @@ const handleAccessCodeSubmit = () => {
 <input
   onKeyPress={(e) => {
     if (e.key === 'Enter' && accessCode) {
-      handleAccessCodeSubmit();  // ✅ Tekan Enter untuk submit
+      handleAccessCodeSubmit();  //  Tekan Enter untuk submit
     }
   }}
   ...
@@ -63,7 +63,7 @@ const handleAccessCodeSubmit = () => {
 **Loading State:**
 ```jsx
 <Button
-  disabled={!accessCode || starting}  // ✅ Disable saat validasi
+  disabled={!accessCode || starting}  //  Disable saat validasi
 >
   {starting ? 'Memvalidasi...' : 'Lanjutkan'}
 </Button>
@@ -84,12 +84,12 @@ const handleAccessCodeSubmit = () => {
    ↓
 5. Backend validasi kode
    ↓
-   ├─ ✅ BENAR
+   ├─  BENAR
    │  ├─ Modal ditutup
    │  ├─ Toast success
    │  └─ Navigate ke quiz play
    │
-   └─ ❌ SALAH
+   └─  SALAH
       ├─ Modal TETAP TERBUKA
       ├─ Input di-reset (kosong)
       ├─ Toast error: "Kode akses salah. Silakan coba lagi."
@@ -111,7 +111,7 @@ const handleAccessCodeSubmit = () => {
 
 ## Perbandingan Before & After
 
-| Aspek | Before ❌ | After ✅ |
+| Aspek | Before  | After  |
 |-------|----------|---------|
 | **Modal saat kode salah** | Tertutup, harus klik "Mulai Kuis" lagi | Tetap terbuka, langsung bisa input lagi |
 | **Input focus** | Manual klik | Auto-focus |
@@ -121,7 +121,7 @@ const handleAccessCodeSubmit = () => {
 
 ## Files Modified
 
-- ✅ `Frontend/src/pages/public/QuizDetailPage.jsx`
+-  `Frontend/src/pages/public/QuizDetailPage.jsx`
   - Modified `handleStartQuiz()` - Modal hanya ditutup saat sukses
   - Modified `handleAccessCodeSubmit()` - Tidak menutup modal
   - Added `autoFocus` pada input
@@ -130,5 +130,5 @@ const handleAccessCodeSubmit = () => {
 
 ---
 
-**Status:** ✅ Selesai dan sudah di-test
+**Status:**  Selesai dan sudah di-test
 **Impact:** UX lebih baik, user tidak perlu klik berkali-kali jika salah input kode

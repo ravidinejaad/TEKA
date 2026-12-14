@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -83,10 +83,10 @@ export default function QuizResultPage() {
 
   // Grade color and remarks
   const getGradeInfo = (score) => {
-    if (score >= 85) return { text: 'Sangat Memuaskan! 🎉', color: 'text-emerald-600', bg: 'bg-emerald-50' };
-    if (score >= 70) return { text: 'Bagus Sekali! 👍', color: 'text-purple-600', bg: 'bg-purple-50' };
-    if (score >= 50) return { text: 'Cukup Baik, Tingkatkan Lagi! 💪', color: 'text-amber-600', bg: 'bg-amber-50' };
-    return { text: 'Perlu Banyak Latihan 📚', color: 'text-rose-600', bg: 'bg-rose-50' };
+    if (score >= 85) return { text: 'Sangat Memuaskan!', color: 'text-emerald-600', bg: 'bg-emerald-50' };
+    if (score >= 70) return { text: 'Bagus Sekali!', color: 'text-purple-600', bg: 'bg-purple-50' };
+    if (score >= 50) return { text: 'Cukup Baik, Tingkatkan Lagi!', color: 'text-amber-600', bg: 'bg-amber-50' };
+    return { text: 'Perlu Banyak Latihan', color: 'text-rose-600', bg: 'bg-rose-50' };
   };
 
   const gradeInfo = getGradeInfo(targetScore);
@@ -279,7 +279,7 @@ export default function QuizResultPage() {
 
                         {ans.pembahasan && (
                           <div className="p-3.5 bg-purple-50/60 rounded-xl border border-purple-100 text-xs leading-relaxed text-purple-900">
-                            <span className="font-bold block mb-1">💡 Pembahasan:</span>
+                            <span className="font-bold block mb-1"> Pembahasan:</span>
                             {ans.pembahasan}
                           </div>
                         )}

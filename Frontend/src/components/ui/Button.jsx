@@ -15,7 +15,7 @@ export default function Button({
   ...props
 }) {
   const baseStyles =
-    'inline-flex items-center justify-center font-bold rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98] shadow-sm';
+    'inline-flex items-center justify-center font-semibold tracking-[-0.01em] transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] shadow-sm hover:shadow-md';
 
   const variants = {
     // Solid Purple Background with High-Contrast White Text
@@ -63,9 +63,17 @@ export default function Button({
   };
 
   const sizes = {
-    sm: 'text-xs px-3.5 py-1.5 gap-1.5 rounded-lg',
-    md: 'text-sm px-4 py-2.5 gap-2 rounded-xl',
-    lg: 'text-base px-6 py-3.5 gap-2.5 rounded-2xl',
+    sm: 'text-xs sm:text-sm px-3.5 py-1.5 gap-1.5 rounded-lg min-h-[34px]',
+    md: 'text-sm px-5 py-2.5 gap-2 rounded-xl min-h-[40px]',
+    lg: 'text-base px-6 py-3 gap-2.5 rounded-xl min-h-[46px]',
+    xl: 'text-lg px-7 py-3.5 gap-2.5 rounded-2xl min-h-[52px]',
+  };
+
+  const iconSizes = {
+    sm: 'w-3.5 h-3.5 shrink-0',
+    md: 'w-4 h-4 shrink-0',
+    lg: 'w-5 h-5 shrink-0',
+    xl: 'w-5 h-5 shrink-0',
   };
 
   return (
@@ -108,9 +116,9 @@ export default function Button({
         </>
       ) : (
         <>
-          {Icon && iconPosition === 'left' && <Icon className="w-4 h-4 shrink-0" />}
+          {Icon && iconPosition === 'left' && <Icon className={iconSizes[size] || iconSizes.md} />}
           {children}
-          {Icon && iconPosition === 'right' && <Icon className="w-4 h-4 shrink-0" />}
+          {Icon && iconPosition === 'right' && <Icon className={iconSizes[size] || iconSizes.md} />}
         </>
       )}
     </button>

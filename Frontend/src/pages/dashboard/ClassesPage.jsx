@@ -112,12 +112,13 @@ export default function ClassesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <Button
             variant="outline"
             size="md"
             onClick={() => setJoinModalOpen(true)}
             icon={Plus}
+            className="whitespace-nowrap"
           >
             Gabung Kelas
           </Button>
@@ -128,6 +129,7 @@ export default function ClassesPage() {
               size="md"
               onClick={() => setCreateModalOpen(true)}
               icon={Plus}
+              className="whitespace-nowrap"
             >
               Buat Kelas Baru
             </Button>

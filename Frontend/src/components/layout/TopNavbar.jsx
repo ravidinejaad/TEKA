@@ -21,8 +21,12 @@ export default function TopNavbar({ tabs = [] }) {
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         {/* Logo & Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center font-bold text-lg">
-            T
+          <div className="w-10 h-10 rounded-xl bg-white/95 p-1 flex items-center justify-center shadow-sm shrink-0">
+            <img
+              src="/logo.png"
+              alt="TEKA Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <h1 className="font-bold text-base">TEKA</h1>

@@ -143,12 +143,13 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Button
             size="md"
             variant="white"
             onClick={() => setJoinModalOpen(true)}
             icon={Plus}
+            className="whitespace-nowrap"
           >
             Gabung Kelas
           </Button>
@@ -266,7 +267,7 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-500 max-w-xs mx-auto mb-4">
                 Minta kode kelas dari gurumu dan masukkan kodenya untuk mulai mengerjakan kuis.
               </p>
-              <Button size="sm" variant="primary" onClick={() => setJoinModalOpen(true)}>
+              <Button size="md" variant="primary" icon={Plus} onClick={() => setJoinModalOpen(true)}>
                 Gabung Kelas Sekarang
               </Button>
             </div>
@@ -275,18 +276,28 @@ export default function DashboardPage() {
 
         {/* Recent Attempts Activity */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <History className="w-5 h-5 text-purple-600" />
               <span>Aktivitas Terbaru</span>
             </h2>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/dashboard/history')}
-            >
-              Semua
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={fetchHistory}
+                disabled={loadingHistory}
+                aria-label="Segarkan aktivitas terbaru"
+                icon={RefreshCw}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/dashboard/history')}
+              >
+                Semua
+              </Button>
+            </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
@@ -294,32 +305,53 @@ export default function DashboardPage() {
               <Skeleton variant="rect" count={3} className="h-16 rounded-xl" />
             ) : history.length > 0 ? (
               <div className="space-y-3">
-                {history.slice(0, 5).map((att) => (
-                  <div
-                    key={att.id_percobaan}
-                    className="p-3 rounded-xl bg-slate-50/80 border border-slate-100 hover:border-purple-200 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                    onClick={() => navigate(`/quiz/result/${att.id_percobaan}`)}
-                  >
-                    <div className="min-w-0">
-                      <h5 className="font-bold text-xs text-slate-800 truncate">
-                        {att.judul || att.quiz_title || `Kuis #${att.id_kuis}`}
-                      </h5>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
-                        {formatDate(att.waktu_mulai || att.created_at, 'dd MMM yyyy')}
-                      </p>
-                    </div>
+                {history.slice(0, 5).map((att) => {
+                  const hasScore = att.skor !== null && att.skor !== undefined;
+                  const numericScore = hasScore ? Math.round(Number(att.skor)) : null;
+                  const scoreTone =
+                    numericScore === null
+                      ? 'text-amber-700 bg-amber-50 border-amber-200'
+                      : numericScore >= 75
+                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      : numericScore >= 50
+                      ? 'text-amber-700 bg-amber-50 border-amber-200'
+                      : 'text-rose-700 bg-rose-50 border-rose-200';
 
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-extrabold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-200">
-                        {att.skor ?? '-'}
-                      </span>
+                  return (
+                    <div
+                      key={att.id_percobaan}
+                      className="p-3 rounded-xl bg-slate-50/80 border border-slate-100 hover:border-purple-200 hover:bg-purple-50/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                      onClick={() => navigate(`/quiz/result/${att.id_percobaan}`)}
+                    >
+                      <div className="min-w-0">
+                        <h5 className="font-bold text-xs text-slate-800 truncate">
+                          {att.judul || att.quiz_title || `Kuis #${att.id_kuis}`}
+                        </h5>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {att.nama_kelas ? `${att.nama_kelas} • ` : ''}
+                          {formatDate(att.waktu_kirim || att.waktu_mulai || att.created_at, 'dd MMM yyyy, HH:mm')}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border ${scoreTone}`}>
+                          {numericScore === null ? 'Menunggu' : `${numericScore}`}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
-              <div className="text-center py-8 text-slate-400 text-xs">
-                <p>Belum ada riwayat kuis.</p>
+              <div className="text-center py-8 text-slate-400 text-xs space-y-2">
+                <p>Belum ada riwayat kuis yang diselesaikan.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/quizzes')}
+                >
+                  Jelajahi Kuis
+                </Button>
               </div>
             )}
           </div>

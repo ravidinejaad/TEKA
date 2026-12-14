@@ -1,6 +1,13 @@
 /* Parallax container */
 .landing-page {
   overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* Smooth scroll for sections */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px; /* Offset for fixed header */
 }
 
 /* Hero section parallax effect */
@@ -41,5 +48,252 @@
   [style*="translateY"] {
     transform: none !important;
   }
+}
+
+/* ============================================
+   ACTIVE STATE INDICATOR & SCROLL ANIMATIONS
+   ============================================ */
+
+/* Navigation active state indicator */
+.nav-link {
+  position: relative;
+  padding-bottom: 4px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, #a855f7, #ec4899);
+  transform: translateX(-50%);
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 2px;
+}
+
+.nav-link.active::after {
+  width: 100%;
+}
+
+.nav-link:hover {
+  color: #a855f7;
+}
+
+.nav-link.active {
+  color: #a855f7;
+  font-weight: 600;
+}
+
+/* Scroll position indicator dot */
+.scroll-indicator {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.indicator-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #a855f7;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: transparent;
+  position: relative;
+}
+
+.indicator-dot:hover {
+  transform: scale(1.3);
+  border-color: #ec4899;
+}
+
+.indicator-dot.active {
+  background: #a855f7;
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.2);
+  transform: scale(1.1);
+}
+
+.indicator-dot.active::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(168, 85, 247, 0.5);
+  animation: pulse-ring 2s infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* Hide scroll indicator on mobile */
+@media (max-width: 1024px) {
+  .scroll-indicator {
+    display: none;
+  }
+}
+
+/* ============================================
+   SCROLL ANIMATION STYLES
+   ============================================ */
+
+/* Fade in animation */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Animation classes for scroll trigger */
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  opacity: 0;
+}
+
+.animate-fade-in-down {
+  animation: fadeInDown 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  opacity: 0;
+}
+
+.animate-fade-in-left {
+  animation: fadeInLeft 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  opacity: 0;
+}
+
+.animate-fade-in-right {
+  animation: fadeInRight 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  opacity: 0;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  opacity: 0;
+}
+
+/* Staggered animation delays */
+.animate-delay-100 {
+  animation-delay: 100ms;
+}
+
+.animate-delay-200 {
+  animation-delay: 200ms;
+}
+
+.animate-delay-300 {
+  animation-delay: 300ms;
+}
+
+.animate-delay-400 {
+  animation-delay: 400ms;
+}
+
+/* Feature card animation */
+.feature-card {
+  opacity: 0;
+  animation: fadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.feature-card:nth-child(1) {
+  animation-delay: 100ms;
+}
+
+.feature-card:nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.feature-card:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.feature-card:nth-child(4) {
+  animation-delay: 400ms;
+}
+
+/* Stat card animation */
+.stat-card {
+  opacity: 0;
+  animation: scaleIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.stat-card:nth-child(1) {
+  animation-delay: 100ms;
+}
+
+.stat-card:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.stat-card:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.stat-card:nth-child(4) {
+  animation-delay: 250ms;
 }
 

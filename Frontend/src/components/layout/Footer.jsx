@@ -9,10 +9,12 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand Col */}
           <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold">
-                T
-              </div>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="TEKA Logo"
+                className="w-8 h-8 rounded-lg object-contain"
+              />
               <span className="font-bold text-lg text-slate-900 tracking-tight">TEKA Quiz</span>
             </div>
             <p className="text-sm text-slate-500 max-w-sm leading-relaxed">

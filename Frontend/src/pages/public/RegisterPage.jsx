@@ -86,10 +86,12 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-2 mb-4 group">
-          <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black text-xl shadow-lg shadow-purple-200 group-hover:scale-105 transition-transform">
-            T
-          </div>
+        <Link to="/" className="inline-flex items-center gap-2.5 mb-4 group">
+          <img
+            src="/logo.png"
+            alt="TEKA Logo"
+            className="w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform"
+          />
           <span className="font-extrabold text-2xl text-slate-900 tracking-tight">TEKA</span>
         </Link>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">

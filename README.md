@@ -1,10 +1,10 @@
-# 📚 TEKA - Platform Kuis Pembelajaran Interaktif
+﻿#  TEKA - Platform Kuis Pembelajaran Interaktif
 
-> **Status:** ✅ REVISI 4 SELESAI | **Build:** ✅ SUCCESS | **Progress:** 96%
+> **Status:**  REVISI 4 SELESAI | **Build:**  SUCCESS | **Progress:** 96%
 
 ---
 
-## 🚀 Quick Start
+##  Quick Start
 
 ```bash
 # 1. Install dependencies
@@ -25,7 +25,7 @@ cd Frontend && npm run dev
 
 ---
 
-## 📖 Dokumentasi
+## � Dokumentasi
 
 - **README_REVISI_4.md** - Dokumentasi lengkap Revisi 4
 - **QUICK_TEST_GUIDE.md** - Panduan testing cepat (5 menit)
@@ -35,22 +35,22 @@ cd Frontend && npm run dev
 
 ---
 
-## ✅ Yang Sudah Diperbaiki (Revisi 4)
+##  Yang Sudah Diperbaiki (Revisi 4)
 
 ### Tahap 1: Critical Bugs
-- ✅ Teacher Kelas Saya - tidak blank lagi
-- ✅ Teacher Kuis Saya - tidak blank lagi  
-- ✅ Student navigation - tidak redirect lagi
-- ✅ Build syntax error - fixed
+-  Teacher Kelas Saya - tidak blank lagi
+-  Teacher Kuis Saya - tidak blank lagi  
+-  Student navigation - tidak redirect lagi
+-  Build syntax error - fixed
 
 ### Tahap 2: Fitur Baru
-- ✅ Sistem Notifikasi Terintegrasi (100%)
-- ✅ Import Soal Excel/CSV (100%)
-- ✅ Admin Full CRUD (93% - API ready)
+-  Sistem Notifikasi Terintegrasi (100%)
+-  Import Soal Excel/CSV (100%)
+-  Admin Full CRUD (93% - API ready)
 
 ---
 
-## 🎯 Fitur Utama
+##  Fitur Utama
 
 ### Untuk Student:
 - Browse & attempt kuis
@@ -60,27 +60,27 @@ cd Frontend && npm run dev
 
 ### Untuk Teacher:
 - Kelola kelas & kuis
-- **Import soal dari Excel** ✨
+- **Import soal dari Excel** 
 - Bank soal
 - Lihat hasil siswa
-- **Notifikasi otomatis** ✨
+- **Notifikasi otomatis** 
 
 ### Untuk Admin:
-- **Full CRUD kelas & kuis** ✨
+- **Full CRUD kelas & kuis** 
 - Kelola user
 - System analytics
 - Dashboard overview
 
 ---
 
-## 🛠️ Tech Stack
+## � Tech Stack
 
 **Backend:** Node.js, Express, MySQL, JWT, xlsx, multer  
 **Frontend:** React, Vite, React Router, Axios, Tailwind CSS
 
 ---
 
-## 📊 Statistik Revisi 4
+##  Statistik Revisi 4
 
 - Files Created: 6
 - Files Modified: 10
@@ -90,7 +90,7 @@ cd Frontend && npm run dev
 
 ---
 
-## 🐛 Troubleshooting
+## � Troubleshooting
 
 **Backend Error?**
 - Run: `npm install` di Backend
@@ -108,15 +108,15 @@ cd Frontend && npm run dev
 
 ---
 
-## 🧪 Testing
+##  Testing
 
 Lihat **QUICK_TEST_GUIDE.md** untuk panduan testing cepat!
 
 **Quick Test:**
-1. Login teacher → Buka "Kelas Saya" ✅
-2. Buka "Kuis Saya" ✅
-3. Klik lonceng notifikasi ✅
-4. Download template & import soal ✅
+1. Login teacher → Buka "Kelas Saya" 
+2. Buka "Kuis Saya" 
+3. Klik lonceng notifikasi 
+4. Download template & import soal 
 
 ---
 

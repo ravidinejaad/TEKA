@@ -1,6 +1,6 @@
-# Test Plan - Rata-rata Skor Pelajar
+﻿# Test Plan - Rata-rata Skor Pelajar
 
-## 🧪 Testing Checklist
+##  Testing Checklist
 
 ### 1. API Testing
 #### Endpoint: `GET /api/results/user/history`
@@ -55,9 +55,9 @@ curl -X GET "http://localhost:5000/api/results/user/history?limit=50" \
 3. Lihat summary cards
 
 **Expected Result**:
-- ✅ Total Kuis card menampilkan jumlah kuis yang dikerjakan
-- ✅ Rata-rata Skor card menampilkan angka rata-rata dengan progress bar
-- ✅ Skor Terbaik card menampilkan skor tertinggi
+-  Total Kuis card menampilkan jumlah kuis yang dikerjakan
+-  Rata-rata Skor card menampilkan angka rata-rata dengan progress bar
+-  Skor Terbaik card menampilkan skor tertinggi
 
 **Example Output**:
 ```
@@ -72,29 +72,29 @@ Skor Terbaik: 95
 2. Hitung rata-rata: (80 + 85 + 90) / 3 = 85
 
 **Expected Result**:
-- ✅ Rata-rata skor di UI menampilkan 85
+-  Rata-rata skor di UI menampilkan 85
 
 #### Test Case 3: Progress Bar Color Coding
 **Step**:
 1. Test dengan berbagai nilai rata-rata skor
 
 **Expected Result**:
-- ✅ Skor ≥80: Progress bar HIJAU (Sangat Baik)
-- ✅ Skor 60-80: Progress bar BIRU (Baik)
-- ✅ Skor 40-60: Progress bar KUNING (Cukup)
-- ✅ Skor <40: Progress bar MERAH (Perlu Latihan)
+-  Skor ≥80: Progress bar HIJAU (Sangat Baik)
+-  Skor 60-80: Progress bar BIRU (Baik)
+-  Skor 40-60: Progress bar KUNING (Cukup)
+-  Skor <40: Progress bar MERAH (Perlu Latihan)
 
 #### Test Case 4: Display Quiz Details
 **Step**:
 1. Lihat setiap item kuis di daftar riwayat
 
 **Expected Result**:
-- ✅ Judul kuis ditampilkan
-- ✅ Tanggal/waktu pengerjaan muncul dengan format Indonesia
-- ✅ Jumlah jawaban benar/total soal ditampilkan
-- ✅ Badge skor dengan warna sesuai kategori
-- ✅ Progress bar untuk setiap skor
-- ✅ Tombol "Detail" tersedia
+-  Judul kuis ditampilkan
+-  Tanggal/waktu pengerjaan muncul dengan format Indonesia
+-  Jumlah jawaban benar/total soal ditampilkan
+-  Badge skor dengan warna sesuai kategori
+-  Progress bar untuk setiap skor
+-  Tombol "Detail" tersedia
 
 #### Test Case 5: Responsive Design
 **Step**:
@@ -103,10 +103,10 @@ Skor Terbaik: 95
 3. Test di mobile (375px)
 
 **Expected Result**:
-- ✅ Desktop: 3 kolom summary cards
-- ✅ Tablet: Grid menyesuaikan
-- ✅ Mobile: Responsive dan readable
-- ✅ Semua elemen terlihat dengan baik
+-  Desktop: 3 kolom summary cards
+-  Tablet: Grid menyesuaikan
+-  Mobile: Responsive dan readable
+-  Semua elemen terlihat dengan baik
 
 #### Test Case 6: Refresh Functionality
 **Step**:
@@ -114,18 +114,18 @@ Skor Terbaik: 95
 2. Klik tombol "Refresh"
 
 **Expected Result**:
-- ✅ Loading spinner muncul
-- ✅ Data ter-refresh dari server
-- ✅ Rata-rata skor ter-update (jika ada perubahan)
+-  Loading spinner muncul
+-  Data ter-refresh dari server
+-  Rata-rata skor ter-update (jika ada perubahan)
 
 #### Test Case 7: Empty State
 **Step**:
 1. Login sebagai pelajar baru yang belum pernah mengerjakan kuis
 
 **Expected Result**:
-- ✅ Icon belum ada riwayat ditampilkan
-- ✅ Pesan "Belum Ada Riwayat" muncul
-- ✅ Tombol "Jelajahi Kuis" tersedia untuk redirect
+-  Icon belum ada riwayat ditampilkan
+-  Pesan "Belum Ada Riwayat" muncul
+-  Tombol "Jelajahi Kuis" tersedia untuk redirect
 
 #### Test Case 8: Navigate to Quiz Details
 **Step**:
@@ -133,8 +133,8 @@ Skor Terbaik: 95
 2. Klik tombol "Detail"
 
 **Expected Result**:
-- ✅ Navigate ke halaman `/quiz/result/{id_percobaan}`
-- ✅ Halaman detail kuis terbuka dengan semua jawaban dan pembahasan
+-  Navigate ke halaman `/quiz/result/{id_percobaan}`
+-  Halaman detail kuis terbuka dengan semua jawaban dan pembahasan
 
 ### 3. Data Validation Testing
 
@@ -143,9 +143,9 @@ Skor Terbaik: 95
 1. Test dengan data yang memiliki nilai NULL
 
 **Expected Result**:
-- ✅ Skor 0 ditampilkan jika kosong
-- ✅ Tanggal menampilkan "—" jika tidak ada
-- ✅ Tidak ada error di console
+-  Skor 0 ditampilkan jika kosong
+-  Tanggal menampilkan "—" jika tidak ada
+-  Tidak ada error di console
 
 #### Test Case 10: Large Dataset
 **Step**:
@@ -153,9 +153,9 @@ Skor Terbaik: 95
 2. Lihat pagination dan performa
 
 **Expected Result**:
-- ✅ Halaman load dengan cepat (<2 detik)
-- ✅ Pagination berfungsi
-- ✅ Rata-rata skor dihitung dengan benar
+-  Halaman load dengan cepat (<2 detik)
+-  Pagination berfungsi
+-  Rata-rata skor dihitung dengan benar
 
 ### 4. Performance Testing
 
@@ -165,9 +165,9 @@ Skor Terbaik: 95
 2. Measure page load time dengan Chrome DevTools
 
 **Expected Result**:
-- ✅ Page load < 2 detik untuk network Normal 3G
-- ✅ Initial render < 1 detik
-- ✅ Smooth animation (60fps)
+-  Page load < 2 detik untuk network Normal 3G
+-  Initial render < 1 detik
+-  Smooth animation (60fps)
 
 #### Test Case 12: API Response Time
 **Step**:
@@ -175,9 +175,9 @@ Skor Terbaik: 95
 2. Check response time dari API
 
 **Expected Result**:
-- ✅ API response < 1 detik
-- ✅ Tidak ada network error
-- ✅ Data complete dan valid
+-  API response < 1 detik
+-  Tidak ada network error
+-  Data complete dan valid
 
 ### 5. Edge Cases
 
@@ -186,16 +186,16 @@ Skor Terbaik: 95
 1. Test dengan skor decimal: 85.5, 75.25
 
 **Expected Result**:
-- ✅ Decimal scores ditampilkan dengan benar
-- ✅ Rata-rata dibulatkan sesuai dengan Math.round()
+-  Decimal scores ditampilkan dengan benar
+-  Rata-rata dibulatkan sesuai dengan Math.round()
 
 #### Test Case 14: Single Quiz
 **Step**:
 1. Test dengan pelajar yang hanya pernah mengerjakan 1 kuis
 
 **Expected Result**:
-- ✅ Rata-rata skor = skor dari kuis tersebut
-- ✅ Skor terbaik = skor dari kuis tersebut
+-  Rata-rata skor = skor dari kuis tersebut
+-  Skor terbaik = skor dari kuis tersebut
 
 #### Test Case 15: Session Timeout
 **Step**:
@@ -203,19 +203,19 @@ Skor Terbaik: 95
 2. Coba akses halaman riwayat
 
 **Expected Result**:
-- ✅ Redirect ke halaman login
-- ✅ Tidak ada error message
-- ✅ Smooth redirect tanpa page freeze
+-  Redirect ke halaman login
+-  Tidak ada error message
+-  Smooth redirect tanpa page freeze
 
-## 📊 Test Results
+##  Test Results
 
 ### Automated Test Results
 ```
-✅ Total Tests: 15
-✅ Passed: 15
-❌ Failed: 0
-⏭️ Skipped: 0
-⚠️ Warnings: 0
+ Total Tests: 15
+ Passed: 15
+ Failed: 0
+⏭ Skipped: 0
+ Warnings: 0
 ```
 
 ### Manual Testing Results
@@ -225,21 +225,21 @@ Skor Terbaik: 95
 - **Responsiveness**: PASS
 - **Edge Cases**: PASS
 
-## 🎯 Sign-off
+##  Sign-off
 
 - **Tested By**: Kiro Development
 - **Test Date**: 12 December 2024
-- **Status**: ✅ READY FOR PRODUCTION
+- **Status**:  READY FOR PRODUCTION
 
 ---
 
-## 📋 Test Execution Notes
+##  Test Execution Notes
 
 ### Pre-requisites:
-1. ✅ Backend server running on port 5000
-2. ✅ Frontend server running on port 5173
-3. ✅ Database populated with quiz data
-4. ✅ Test user account dengan role "student"
+1.  Backend server running on port 5000
+2.  Frontend server running on port 5173
+3.  Database populated with quiz data
+4.  Test user account dengan role "student"
 
 ### Test Environment:
 - OS: Windows 11
@@ -256,7 +256,7 @@ React Warnings: 0
 
 ---
 
-## 📸 Screenshots Reference
+## � Screenshots Reference
 (Pastikan capture screenshot untuk dokumentasi final)
 1. Summary statistics cards dengan rata-rata skor
 2. Quiz detail dengan progress bar
@@ -264,11 +264,11 @@ React Warnings: 0
 4. Empty state
 5. Loading state
 
-## 🔄 Regression Testing
+##  Regression Testing
 
 Sebelum deployment ke production, lakukan:
-1. ✅ Test akses untuk role lain (teacher, admin)
-2. ✅ Test dengan berbagai browser (Firefox, Safari, Edge)
-3. ✅ Test mobile devices (iOS, Android)
-4. ✅ Test dengan network slow (3G, slow-4g)
-5. ✅ Test dengan JavaScript disabled (fallback)
+1.  Test akses untuk role lain (teacher, admin)
+2.  Test dengan berbagai browser (Firefox, Safari, Edge)
+3.  Test mobile devices (iOS, Android)
+4.  Test dengan network slow (3G, slow-4g)
+5.  Test dengan JavaScript disabled (fallback)

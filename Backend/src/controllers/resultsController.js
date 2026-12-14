@@ -249,26 +249,28 @@ export async function getUserQuizHistory(req, res) {
     const limitNum = Math.min(100, parseInt(limit) || 10);
     const offset = (pageNum - 1) * limitNum;
 
-    // Get count
+    // Get count (include both submitted and graded attempts)
     const countResult = await queryOne(
-      'SELECT COUNT(*) as total FROM quiz_attempts WHERE id_user = ? AND status = ?',
-      [userId, 'graded']
+      'SELECT COUNT(*) as total FROM quiz_attempts WHERE id_user = ? AND status IN (?, ?)',
+      [userId, 'submitted', 'graded']
     );
 
     // Get history
     const history = await query(
-      `SELECT qa.id_percobaan, qa.id_kuis, q.judul as quiz_title, qa.waktu_mulai, qa.waktu_kirim, qa.skor,
+      `SELECT qa.id_percobaan, qa.id_kuis, qa.status, q.judul as quiz_title, c.nama_kelas,
+              qa.waktu_mulai, qa.waktu_kirim, qa.skor, qa.pelanggaran,
               COUNT(DISTINCT qq.id_soal) as total_questions,
               SUM(CASE WHEN qan.is_benar = true THEN 1 ELSE 0 END) as correct_answers
        FROM quiz_attempts qa
        JOIN quizzes q ON qa.id_kuis = q.id_kuis
+       LEFT JOIN classes c ON q.id_kelas = c.id_kelas
        LEFT JOIN quiz_questions qq ON qa.id_kuis = qq.id_kuis
        LEFT JOIN quiz_answers qan ON qa.id_percobaan = qan.id_percobaan AND qan.is_benar = true
-       WHERE qa.id_user = ? AND qa.status = ?
+       WHERE qa.id_user = ? AND qa.status IN (?, ?)
        GROUP BY qa.id_percobaan
-       ORDER BY qa.waktu_kirim DESC
+       ORDER BY COALESCE(qa.waktu_kirim, qa.waktu_mulai) DESC
        LIMIT ? OFFSET ?`,
-      [userId, 'graded', limitNum, offset]
+      [userId, 'submitted', 'graded', limitNum, offset]
     );
 
     res.json({

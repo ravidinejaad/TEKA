@@ -64,10 +64,12 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       {/* Brand Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-2 mb-4 group">
-          <div className="w-10 h-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black text-xl shadow-lg shadow-purple-200 group-hover:scale-105 transition-transform">
-            T
-          </div>
+        <Link to="/" className="inline-flex items-center gap-2.5 mb-4 group">
+          <img
+            src="/logo.png"
+            alt="TEKA Logo"
+            className="w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform"
+          />
           <span className="font-extrabold text-2xl text-slate-900 tracking-tight">TEKA</span>
         </Link>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -148,7 +150,7 @@ export default function LoginPage() {
           {/* Quick Demo Hint */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-400">
-              💡 Belum punya akun kelas? Silakan registrasi terlebih dahulu sebagai siswa.
+               Belum punya akun kelas? Silakan registrasi terlebih dahulu sebagai siswa.
             </p>
           </div>
         </div>

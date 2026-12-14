@@ -47,22 +47,115 @@ export async function getTeacherStats(req, res) {
       [teacherId]
     );
 
+    const publishedStats = await queryOne(
+      `SELECT COUNT(*) as published_quizzes
+       FROM quizzes q
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       WHERE c.id_pengajar = ? AND q.status = 'published'`,
+      [teacherId]
+    );
+
     const scoreStats = await queryOne(
-      `SELECT AVG(qa.skor) as average_score
+      `SELECT COUNT(qa.id_percobaan) as total_attempts, AVG(qa.skor) as average_score
        FROM quiz_attempts qa
        JOIN quizzes q ON qa.id_kuis = q.id_kuis
        JOIN classes c ON q.id_kelas = c.id_kelas
-       WHERE c.id_pengajar = ? AND qa.status = 'graded'`,
+       WHERE c.id_pengajar = ? AND qa.status IN ('submitted', 'graded')`,
+      [teacherId]
+    );
+
+    // Recent student quiz attempts in teacher's classes
+    const recentQuizAttempts = await query(
+      `SELECT qa.id_percobaan, qa.id_kuis, qa.skor, qa.status,
+              COALESCE(qa.waktu_kirim, qa.waktu_mulai) as event_time,
+              q.judul as quiz_title, c.id_kelas, c.nama_kelas,
+              u.id_user, u.nama as student_name
+       FROM quiz_attempts qa
+       JOIN quizzes q ON qa.id_kuis = q.id_kuis
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON qa.id_user = u.id_user
+       WHERE c.id_pengajar = ? AND qa.status IN ('submitted', 'graded')
+       ORDER BY COALESCE(qa.waktu_kirim, qa.waktu_mulai) DESC
+       LIMIT 10`,
+      [teacherId]
+    );
+
+    // Recent student class joins in teacher's classes
+    const recentClassJoins = await query(
+      `SELECT cm.id_anggota, cm.tanggal_gabung as event_time,
+              c.id_kelas, c.nama_kelas,
+              u.id_user, u.nama as student_name
+       FROM class_members cm
+       JOIN classes c ON cm.id_kelas = c.id_kelas
+       JOIN users u ON cm.id_user = u.id_user
+       WHERE c.id_pengajar = ?
+       ORDER BY cm.tanggal_gabung DESC
+       LIMIT 10`,
+      [teacherId]
+    );
+
+    const recentActivities = [
+      ...recentQuizAttempts.map((row) => ({
+        id: `quiz-${row.id_percobaan}`,
+        type: 'quiz',
+        quizId: row.id_kuis,
+        classId: row.id_kelas,
+        attemptId: row.id_percobaan,
+        title: row.quiz_title,
+        className: row.nama_kelas,
+        studentName: row.student_name,
+        timestamp: row.event_time,
+        score: row.skor !== null && row.skor !== undefined ? Number(row.skor) : null,
+        attemptStatus: row.status,
+        status: row.skor !== null && Number(row.skor) >= 70 ? 'passed' : 'completed',
+      })),
+      ...recentClassJoins.map((row) => ({
+        id: `join-${row.id_anggota}`,
+        type: 'join',
+        classId: row.id_kelas,
+        title: `Bergabung ke kelas ${row.nama_kelas}`,
+        className: row.nama_kelas,
+        studentName: row.student_name,
+        timestamp: row.event_time,
+        score: null,
+        status: 'joined',
+      })),
+    ]
+      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+      .slice(0, 10);
+
+    // Average score per student across teacher's classes
+    const studentAverages = await query(
+      `SELECT u.id_user as id, u.nama as name,
+              COUNT(DISTINCT qa.id_percobaan) as totalAttempts,
+              ROUND(AVG(qa.skor), 1) as average
+       FROM quiz_attempts qa
+       JOIN quizzes q ON qa.id_kuis = q.id_kuis
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON qa.id_user = u.id_user
+       WHERE c.id_pengajar = ? AND qa.status IN ('submitted', 'graded') AND qa.skor IS NOT NULL
+       GROUP BY u.id_user, u.nama
+       ORDER BY average DESC
+       LIMIT 8`,
       [teacherId]
     );
 
     res.json({
       success: true,
       data: {
-        totalStudents: studentStats?.total_students || 0,
-        totalQuizzes: quizStats?.total_quizzes || 0,
-        totalClasses: classStats?.total_classes || 0,
-        averageScore: scoreStats?.average_score || 0,
+        totalStudents: Number(studentStats?.total_students || 0),
+        totalQuizzes: Number(quizStats?.total_quizzes || 0),
+        publishedQuizzes: Number(publishedStats?.published_quizzes || 0),
+        totalClasses: Number(classStats?.total_classes || 0),
+        totalAttempts: Number(scoreStats?.total_attempts || 0),
+        averageScore: Number(scoreStats?.average_score || 0),
+        recentActivities,
+        studentAverages: studentAverages.map((s) => ({
+          id: s.id,
+          name: s.name,
+          totalAttempts: Number(s.totalAttempts || 0),
+          average: Number(s.average || 0),
+        })),
       },
     });
   } catch (error) {
@@ -161,7 +254,9 @@ export async function getTeacherQuizzes(req, res) {
         c.nama_kelas,
         COUNT(DISTINCT qq.id_soal) as jumlah_soal,
         COUNT(DISTINCT qq.id_soal) as questionCount,
-        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis) as attemptCount
+        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis AND status IN ('submitted', 'graded')) as attemptCount,
+        (SELECT COUNT(*) FROM quiz_attempts WHERE id_kuis = q.id_kuis AND status IN ('submitted', 'graded')) as total_attempts,
+        (SELECT COALESCE(ROUND(AVG(skor), 1), 0) FROM quiz_attempts WHERE id_kuis = q.id_kuis AND status IN ('submitted', 'graded') AND skor IS NOT NULL) as average_score
        FROM quizzes q
        JOIN classes c ON q.id_kelas = c.id_kelas
        LEFT JOIN quiz_questions qq ON q.id_kuis = qq.id_kuis

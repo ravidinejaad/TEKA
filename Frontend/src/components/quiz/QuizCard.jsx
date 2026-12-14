@@ -16,16 +16,29 @@ export default function QuizCard({ quiz, onStart, onView }) {
     }
   };
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'published':
-        return <Badge variant="success" size="sm" dot>Tersedia</Badge>;
-      case 'closed':
-        return <Badge variant="error" size="sm" dot>Ditutup</Badge>;
-      case 'draft':
-      default:
-        return <Badge variant="secondary" size="sm" dot>Draft</Badge>;
+  const now = new Date();
+  const notStarted = quiz.waktu_mulai && new Date(quiz.waktu_mulai) > now;
+  const expired = quiz.waktu_selesai && new Date(quiz.waktu_selesai) <= now;
+  const completedNoRetry = Number(quiz.sudah_dikerjakan || 0) > 0 && !quiz.bisa_coba_ulang;
+  const canStart =
+    quiz.bisa_dikerjakan !== undefined
+      ? Boolean(quiz.bisa_dikerjakan)
+      : quiz.status === 'published' && !notStarted && !expired && !completedNoRetry;
+
+  const getStatusBadge = () => {
+    if (quiz.status === 'closed' || expired) {
+      return <Badge variant="error" size="sm" dot>Ditutup</Badge>;
     }
+    if (quiz.status === 'draft') {
+      return <Badge variant="secondary" size="sm" dot>Draft</Badge>;
+    }
+    if (notStarted) {
+      return <Badge variant="warning" size="sm" dot>Belum Dimulai</Badge>;
+    }
+    if (completedNoRetry) {
+      return <Badge variant="info" size="sm" dot>Sudah Dikerjakan</Badge>;
+    }
+    return <Badge variant="success" size="sm" dot>Tersedia</Badge>;
   };
 
   return (
@@ -39,7 +52,7 @@ export default function QuizCard({ quiz, onStart, onView }) {
                 {quiz.nama_kelas}
               </span>
             ) : <span />}
-            {getStatusBadge(quiz.status)}
+            {getStatusBadge()}
           </div>
 
           <h3 className="font-bold text-slate-900 text-lg group-hover:text-purple-600 transition-colors line-clamp-2 mb-2">
@@ -68,7 +81,7 @@ export default function QuizCard({ quiz, onStart, onView }) {
           Lihat Detail <ArrowRight className="w-3.5 h-3.5" />
         </span>
 
-        {quiz.status === 'published' && (
+        {canStart && (
           <Button
             size="sm"
             variant="primary"

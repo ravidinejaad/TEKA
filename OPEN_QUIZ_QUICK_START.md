@@ -1,6 +1,6 @@
-# Open Quiz Feature - Quick Start Guide
+﻿# Open Quiz Feature - Quick Start Guide
 
-## 🚀 TL;DR - What Was Done
+##  TL;DR - What Was Done
 
 A new API endpoint `GET /api/quizzes/open` was created that returns a list of:
 - **Published** quiz
@@ -8,27 +8,27 @@ A new API endpoint `GET /api/quizzes/open` was created that returns a list of:
 - From **classes the student is member of**
 - With **additional status info** per student (attempted count, score, can retry)
 
-## 📦 What You Get
+## � What You Get
 
-### Backend Implementation ✅
+### Backend Implementation 
 - New controller method: `getOpenQuizzes()`
 - New API route: `GET /api/quizzes/open`
 - Database test data with 3 sample quizzes
 - Full documentation
 
-### Documentation ✅
+### Documentation 
 - API documentation with examples
 - Frontend implementation guide with React components
 - Testing guide with curl/Postman examples
 - This quick start guide
 
-## 🎯 For Developers
+##  For Developers
 
 ### 1. Backend - Apply Changes
 
 **Files already modified:**
-- ✅ `src/controllers/quizController.js` - Added `getOpenQuizzes()` function
-- ✅ `src/routes/quizRoutes.js` - Added `/open` route
+-  `src/controllers/quizController.js` - Added `getOpenQuizzes()` function
+-  `src/routes/quizRoutes.js` - Added `/open` route
 
 **What you need to do:**
 1. No code changes needed if you pulled/copied the files
@@ -65,7 +65,7 @@ npm install
 # Start server
 npm start
 
-# Should see: ✅ Server running on http://localhost:5000
+# Should see:  Server running on http://localhost:5000
 ```
 
 ### 4. Test API Endpoint
@@ -115,7 +115,7 @@ npm install
 npm run dev
 ```
 
-## 📋 API Response Example
+##  API Response Example
 
 ```json
 {
@@ -150,7 +150,7 @@ npm run dev
 }
 ```
 
-## 🔍 Key Endpoint Details
+##  Key Endpoint Details
 
 ### Endpoint: `GET /api/quizzes/open`
 
@@ -178,7 +178,7 @@ npm run dev
 
 **Response:** List of open quizzes with metadata
 
-## 🧪 Quick Test
+##  Quick Test
 
 ### Copy-Paste Testing
 
@@ -206,7 +206,7 @@ curl -s http://localhost:5000/api/quizzes/open \
 - All with `status_kuis: "terbuka"`
 - All with `bisa_dikerjakan: true`
 
-## 📚 Documentation Files
+##  Documentation Files
 
 | File | Purpose |
 |------|---------|
@@ -216,7 +216,7 @@ curl -s http://localhost:5000/api/quizzes/open \
 | `Backend/TESTING_OPEN_QUIZ.md` | Detailed testing guide |
 | This file | Quick start guide |
 
-## 🎓 Code Examples
+## � Code Examples
 
 ### JavaScript - Get Open Quizzes
 ```javascript
@@ -246,7 +246,7 @@ function QuizCard({ quiz }) {
 }
 ```
 
-## 🐛 Troubleshooting
+## � Troubleshooting
 
 ### "No quizzes returned"
 1. Check database has test data:
@@ -274,7 +274,7 @@ function QuizCard({ quiz }) {
 - Verify database connection
 - Check if all files were modified correctly
 
-## ✅ Verification Checklist
+##  Verification Checklist
 
 - [ ] Backend files modified (`quizController.js`, `quizRoutes.js`)
 - [ ] Database migration applied (`004_seed_open_quiz_data.sql`)
@@ -287,7 +287,7 @@ function QuizCard({ quiz }) {
 - [ ] (Optional) Frontend components created
 - [ ] (Optional) Can see quizzes in UI
 
-## 🚀 Next Steps
+##  Next Steps
 
 1. **Backend Only:**
    - API is ready for integration
@@ -306,14 +306,14 @@ function QuizCard({ quiz }) {
    - Show upcoming quizzes
    - Add notifications
 
-## 📞 Need Help?
+## � Need Help?
 
 1. Check documentation files (see list above)
 2. Review test cases in `TESTING_OPEN_QUIZ.md`
 3. Check error messages in server console
 4. Verify database setup with SQL queries
 
-## 📊 Summary
+##  Summary
 
 **What you're implementing:**
 - Feature for students to view available quizzes

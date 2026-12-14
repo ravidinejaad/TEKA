@@ -1,6 +1,6 @@
-# 🚀 Quick Start - Fix Authorization Error
+﻿#  Quick Start - Fix Authorization Error
 
-## ⚡ 3 Simple Steps
+##  3 Simple Steps
 
 ### Step 1: Start Backend & Frontend
 ```bash
@@ -26,16 +26,16 @@ npm run dev
 ### Step 3: Open Debug Page
 1. After login, navigate to: http://localhost:5173/debug
 2. You will see:
-   - ✅ User info
-   - ✅ Token info
-   - ✅ Decoded JWT token
-   - ✅ Test button
+   -  User info
+   -  Token info
+   -  Decoded JWT token
+   -  Test button
 
 3. Click the **"Test GET /api/admin/users"** button
 
 ---
 
-## ✅ Expected Result (Success)
+##  Expected Result (Success)
 
 If everything works, you should see:
 ```json
@@ -60,7 +60,7 @@ If everything works, you should see:
 
 ---
 
-## ❌ Still Getting Error?
+##  Still Getting Error?
 
 If you see:
 ```json
@@ -74,7 +74,7 @@ If you see:
 
 ---
 
-## 🔧 Quick Fixes
+##  Quick Fixes
 
 ### Reset Admin Password
 ```bash
@@ -96,7 +96,7 @@ node scripts/checkAdminUser.js
 
 ---
 
-## 📸 What to Check in Debug Page
+## � What to Check in Debug Page
 
 | Item | Expected | If Wrong |
 |------|----------|----------|
@@ -107,7 +107,7 @@ node scripts/checkAdminUser.js
 
 ---
 
-## 🎯 Screenshots Needed (If Still Error)
+##  Screenshots Needed (If Still Error)
 
 Please share screenshots of:
 1. Debug page (entire page)
@@ -116,7 +116,7 @@ Please share screenshots of:
 
 ---
 
-## 📞 Support Files
+## � Support Files
 
 - `STEP_BY_STEP_DEBUG.md` - Detailed debugging guide
 - `DEBUG_AUTH.md` - Quick checklist
@@ -125,7 +125,7 @@ Please share screenshots of:
 
 ---
 
-## 💡 Tips
+##  Tips
 
 - Use Chrome or Firefox (latest version)
 - Try Incognito/Private mode if issues persist
@@ -135,4 +135,4 @@ Please share screenshots of:
 
 ---
 
-🎉 **Good luck! The admin user is confirmed in database, password is reset, and debugging tools are ready.**
+ **Good luck! The admin user is confirmed in database, password is reset, and debugging tools are ready.**

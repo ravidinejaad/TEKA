@@ -12,6 +12,7 @@ import {
   LogOut,
   Users,
   Bell,
+  X,
 } from 'lucide-react';
 
 export default function Sidebar({ onCloseMobile }) {
@@ -116,21 +117,36 @@ export default function Sidebar({ onCloseMobile }) {
   const navItems = getNavItems();
 
   return (
-    <aside className="w-64 h-full bg-white border-r border-slate-200 flex flex-col justify-between p-4 select-none">
+    <aside className="w-full lg:w-64 h-full bg-white lg:border-r border-slate-200 flex flex-col justify-between p-4 select-none">
       <div className="space-y-4">
         {/* Brand Header */}
-        <div className="flex items-center gap-2.5 px-3 py-3 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center font-extrabold text-base shadow-md shadow-purple-200 shrink-0">
-            T
+        <div className="flex items-center justify-between gap-2.5 px-2.5 py-2.5 border-b border-slate-100">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/logo.png"
+              alt="TEKA Logo"
+              className="w-9 h-9 rounded-xl object-contain shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="font-extrabold text-base text-slate-900 tracking-tight block leading-tight truncate">
+                TEKA
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">
+                {isAdmin ? 'Admin' : isTeacher ? 'Pengajar' : 'Pelajar'}
+              </span>
+            </div>
           </div>
-          <div className="min-w-0">
-            <span className="font-extrabold text-base text-slate-900 tracking-tight block leading-tight">
-              TEKA
-            </span>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-              {isAdmin ? 'Admin' : isTeacher ? 'Pengajar' : 'Pelajar'}
-            </span>
-          </div>
+
+          {onCloseMobile && (
+            <button
+              type="button"
+              aria-label="Tutup menu"
+              onClick={onCloseMobile}
+              className="w-9 h-9 flex items-center justify-center shrink-0 rounded-xl bg-slate-100 hover:bg-purple-50 text-slate-600 hover:text-purple-700 border border-slate-200 hover:border-purple-200 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Links */}

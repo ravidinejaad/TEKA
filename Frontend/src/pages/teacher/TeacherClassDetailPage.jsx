@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { teacherAPI } from '../../utils/api';
+import { useClassMembersMonitor } from '../../hooks/useClassMembersMonitor';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Modal from '../../components/ui/Modal';
@@ -13,10 +14,11 @@ import {
   Clock,
   Calendar,
   Eye,
-  EyeOff,
   Copy,
   CheckCircle,
-  BarChart3
+  BarChart3,
+  RefreshCw,
+  UserCheck
 } from 'lucide-react';
 import { toast } from '../../components/ui/Toast';
 
@@ -28,9 +30,30 @@ export default function TeacherClassDetailPage() {
   const [classData, setClassData] = useState(null);
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showCreateQuizModal, setShowCreateQuizModal] = useState(false);
   const [showCodeModal, setShowCodeModal] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const handleNewMembers = useCallback((added) => {
+    if (added.length === 1) {
+      toast.success(`${added[0].nama || 'Siswa baru'} masuk ke kelas!`);
+    } else if (added.length > 1) {
+      toast.success(`${added.length} siswa baru masuk ke kelas!`);
+    }
+  }, []);
+
+  const {
+    members,
+    totalMembers,
+    loading: loadingMembers,
+    refreshing: refreshingMembers,
+    lastCheckedAt,
+    isNewMember,
+    refresh: refreshMembers,
+  } = useClassMembersMonitor(classId, {
+    intervalMs: 5000,
+    enabled: Boolean(classId),
+    onNewMembers: handleNewMembers,
+  });
 
   useEffect(() => {
     if (classId) {
@@ -141,7 +164,7 @@ export default function TeacherClassDetailPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold text-purple-900">
-                  {classData.jumlah_anggota || 0}
+                  {totalMembers || classData.jumlah_anggota || 0}
                 </p>
                 <p className="text-sm text-purple-700">Siswa</p>
               </div>
@@ -195,6 +218,113 @@ export default function TeacherClassDetailPage() {
             Kelola Siswa
           </Button>
         </div>
+      </div>
+
+      {/* Deteksi Siswa Masuk di Kelas */}
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-purple-600" />
+                <span>Siswa Masuk di Kelas ({totalMembers || members.length})</span>
+              </h2>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Pemantauan Aktif
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Otomatis mendeteksi siswa yang bergabung menggunakan kode kelas.
+              {lastCheckedAt && (
+                <> Terakhir dicek: {lastCheckedAt.toLocaleTimeString('id-ID')}</>
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refreshMembers}
+              disabled={refreshingMembers}
+              icon={RefreshCw}
+            >
+              {refreshingMembers ? 'Menyegarkan...' : 'Segarkan'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleManageStudents}
+              icon={Users}
+            >
+              Kelola Siswa
+            </Button>
+          </div>
+        </div>
+
+        {loadingMembers ? (
+          <div className="py-8 text-center text-sm text-slate-500">
+            Memuat daftar siswa...
+          </div>
+        ) : members.length === 0 ? (
+          <div className="text-center py-10 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
+            <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-700 font-semibold mb-1">Belum ada siswa yang masuk</p>
+            <p className="text-xs text-slate-500">
+              Bagikan kode kelas <strong className="text-purple-700">{classData.kode_kelas}</strong>. Siswa yang bergabung akan terdeteksi otomatis di sini.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {members.map((member) => {
+              const joinedDate = member.tanggal_gabung || member.tanggal_bergabung;
+              const isNew = isNewMember(member);
+              return (
+                <div
+                  key={member.id_anggota || member.id_user}
+                  className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 transition-all ${
+                    isNew
+                      ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-purple-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-sm shrink-0">
+                      {(member.nama || '?')[0].toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-sm text-slate-900 truncate">
+                          {member.nama || 'Siswa'}
+                        </p>
+                        {isNew && (
+                          <Badge variant="success" size="sm">
+                            Baru Masuk
+                          </Badge>
+                        )}
+                      </div>
+                      {member.email && (
+                        <p className="text-xs text-slate-500 truncate">{member.email}</p>
+                      )}
+                      {joinedDate && (
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Masuk: {new Date(joinedDate).toLocaleString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Daftar Kuis */}
@@ -322,7 +452,7 @@ export default function TeacherClassDetailPage() {
               {copied ? 'Tersalin!' : 'Salin Kode'}
             </Button>
             <p className="text-xs text-slate-500 mt-4">
-              ⚠️ Jangan bagikan kode ini secara publik
+               Jangan bagikan kode ini secara publik
             </p>
           </div>
         </Modal>

@@ -1,6 +1,6 @@
-# ⚡ QUICK START - Testing dengan Dummy Data
+﻿#  QUICK START - Testing dengan Dummy Data
 
-## 🎯 LANGKAH CEPAT (5 Menit)
+##  LANGKAH CEPAT (5 Menit)
 
 ### **1. Insert Dummy Data (1 menit)**
 
@@ -29,8 +29,8 @@ npm run dev
 
 **Expected:**
 ```
-✓ Server running on http://localhost:5000
-✓ Database connected
+ Server running on http://localhost:5000
+ Database connected
 ```
 
 ---
@@ -44,7 +44,7 @@ npm run dev
 
 **Expected:**
 ```
-✓ Running on http://localhost:5173
+ Running on http://localhost:5173
 ```
 
 ---
@@ -59,10 +59,10 @@ Password: password123
 ```
 
 **Verifikasi:**
-- ✅ Login berhasil
-- ✅ Redirect ke dashboard
-- ✅ Klik "Jelajahi Kuis"
-- ✅ Lihat **3 kuis**:
+-  Login berhasil
+-  Redirect ke dashboard
+-  Klik "Jelajahi Kuis"
+-  Lihat **3 kuis**:
   1. Ulangan Aljabar Dasar
   2. Latihan Geometri (kode: GEO123)
   3. Kuis Tata Bahasa
@@ -76,9 +76,9 @@ Password: password123
 ```
 
 **Verifikasi:**
-- ✅ Login berhasil
-- ✅ Klik "Jelajahi Kuis"
-- ✅ Lihat **1 kuis**:
+-  Login berhasil
+-  Klik "Jelajahi Kuis"
+-  Lihat **1 kuis**:
   1. Ujian Tengah Semester (kode: UTS10B)
 
 ---
@@ -89,11 +89,11 @@ Password: password123
 1. Copy URL kuis "Ujian Tengah Semester"
 2. Login sebagai Ahmad
 3. Paste URL di browser
-4. **Expected:** ❌ Error 403 "Anda bukan anggota kelas ini"
+4. **Expected:**  Error 403 "Anda bukan anggota kelas ini"
 
 ---
 
-## 📊 DATA SUMMARY
+##  DATA SUMMARY
 
 ### **Users (Password semua: `password123`)**
 
@@ -132,7 +132,7 @@ Password: password123
 
 ---
 
-## ✅ QUICK CHECKLIST
+##  QUICK CHECKLIST
 
 ### **Data:**
 - [ ] Dummy data berhasil diinsert
@@ -169,7 +169,7 @@ Password: password123
 
 ---
 
-## 🔧 TROUBLESHOOTING
+##  TROUBLESHOOTING
 
 ### **Problem: "Cannot connect to database"**
 ```bash
@@ -201,7 +201,7 @@ atau re-run seed_dummy_data.sql
 
 ---
 
-## 🎉 NEXT TESTING
+##  NEXT TESTING
 
 Setelah basic test berhasil:
 
@@ -228,7 +228,7 @@ Setelah basic test berhasil:
 
 ---
 
-## 📝 NOTES
+##  NOTES
 
 - **Data ini untuk DEVELOPMENT/TESTING only**
 - **Jangan gunakan di PRODUCTION**
@@ -237,7 +237,7 @@ Setelah basic test berhasil:
 
 ---
 
-## 📞 HELP
+## � HELP
 
 Jika ada masalah, cek file dokumentasi lengkap:
 - `CARA_INSERT_DUMMY_DATA.md` → Panduan detail insert data
@@ -246,10 +246,10 @@ Jika ada masalah, cek file dokumentasi lengkap:
 
 ---
 
-**Happy Testing!** 🚀
+**Happy Testing!** 
 
 ---
 
 **Version:** Revisi 4  
-**Status:** ✅ Ready  
+**Status:**  Ready  
 **Time:** ~5 minutes untuk setup complete

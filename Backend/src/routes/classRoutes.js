@@ -25,7 +25,7 @@ router.put('/:id', verifyToken, authorize('teacher'), idValidation, classValidat
 router.delete('/:id', verifyToken, authorize('teacher'), idValidation, deleteClass);
 
 // Class members routes
-router.get('/:id/members', verifyToken, authorize('teacher'), idValidation, paginationValidation, getClassMembers);
+router.get('/:id/members', verifyToken, authorize('teacher', 'admin', 'student'), idValidation, paginationValidation, getClassMembers);
 router.delete('/:id/members/:memberId', verifyToken, authorize('teacher'), removeClassMember);
 
 export default router;

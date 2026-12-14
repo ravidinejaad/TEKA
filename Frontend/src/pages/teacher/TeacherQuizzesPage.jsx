@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock, BarChart3 } from 'lucide-react';
+import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock, BarChart3, Clock, FileText, Users } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 import { teacherAPI, quizAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -266,10 +266,24 @@ export default function TeacherQuizzesPage() {
                     <p className="text-sm text-slate-600 mb-3">{quiz.deskripsi || 'Tidak ada deskripsi'}</p>
                     
                     <div className="flex flex-wrap gap-4 text-xs text-slate-500">
-                      <span>⏱️ {quiz.durasi_menit} menit</span>
-                      <span>📝 {quiz.questionCount || 0} soal</span>
-                      <span>👥 {quiz.attemptCount || 0} percobaan</span>
-                      {Boolean(quiz.memerlukan_kode) && <span className="text-amber-600">🔒 Kode Akses</span>}
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        {quiz.durasi_menit} menit
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <FileText className="w-3.5 h-3.5 text-slate-400" />
+                        {quiz.questionCount || 0} soal
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                        {quiz.attemptCount || 0} percobaan
+                      </span>
+                      {Boolean(quiz.memerlukan_kode) && (
+                        <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                          <Lock className="w-3.5 h-3.5" />
+                          Kode Akses
+                        </span>
+                      )}
                     </div>
                   </div>
 

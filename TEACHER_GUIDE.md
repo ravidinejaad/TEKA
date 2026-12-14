@@ -1,18 +1,18 @@
-# Teacher Guide: Creating Essay & Multiple-Answer Questions
+﻿# Teacher Guide: Creating Essay & Multiple-Answer Questions
 
-## 🎯 Quick Start
+##  Quick Start
 
 Your Teka question builder now supports **5 question types**:
 
-1. ✅ **Pilihan Ganda** (Single choice)
-2. ✅ **Pilihan Ganda Berganda** (Multiple correct answers) - NEW
-3. ✅ **Essai** (Essay with keyword grading) - NEW
-4. ✅ **Benar/Salah** (True/False)
-5. ✅ **Isian Singkat** (Short answer)
+1.  **Pilihan Ganda** (Single choice)
+2.  **Pilihan Ganda Berganda** (Multiple correct answers) - NEW
+3.  **Essai** (Essay with keyword grading) - NEW
+4.  **Benar/Salah** (True/False)
+5.  **Isian Singkat** (Short answer)
 
 ---
 
-## 📝 Creating an Essay Question
+##  Creating an Essay Question
 
 ### When to Use Essay:
 - Require explanations, reasoning, or creativity
@@ -55,14 +55,14 @@ Meiosis menghasilkan empat sel haploid dengan setengah kromosom."
   - Completeness of answer
 
 ### Tips for Essay Questions:
-- ✅ Use 3-5 essential keywords
-- ✅ Encourage complete explanations with minimum length requirement
-- ✅ Have marking rubric ready for 50% manual scoring
-- ✅ Review student answers for common misconceptions
+-  Use 3-5 essential keywords
+-  Encourage complete explanations with minimum length requirement
+-  Have marking rubric ready for 50% manual scoring
+-  Review student answers for common misconceptions
 
 ---
 
-## ✅ Creating a Multiple-Answer Question
+##  Creating a Multiple-Answer Question
 
 ### When to Use Multiple-Answer:
 - Multiple correct options apply
@@ -109,10 +109,10 @@ Kunci Jawaban: ["A","C","D"]
 1. **Student sees question with checkboxes** (not radio buttons)
 2. **Student selects answers**: Can choose A, C, D (or any combination)
 3. **Grading logic**:
-   - ✅ Selects A, C, D = **100% Score**
-   - ❌ Selects A, C = **0% Score** (missed D)
-   - ❌ Selects A, B, C, D = **0% Score** (included B which is wrong)
-   - ❌ Selects only A = **0% Score** (missed C and D)
+   -  Selects A, C, D = **100% Score**
+   -  Selects A, C = **0% Score** (missed D)
+   -  Selects A, B, C, D = **0% Score** (included B which is wrong)
+   -  Selects only A = **0% Score** (missed C and D)
 
 **Key Rule**: ALL selected answers must be in the correct list AND cannot select any wrong answers.
 
@@ -123,15 +123,15 @@ Kunci Jawaban: ["A","C","D"]
 - No duplicates
 
 ### Tips for Multiple-Answer Questions:
-- ✅ Use only when multiple answers genuinely apply
-- ✅ Make distractors plausible
-- ✅ Have at least 2 but not more than 4-5 correct answers
-- ✅ Clearly explain in question why multiple answers are correct
-- ✅ Use in summative assessments (strict grading helps learning)
+-  Use only when multiple answers genuinely apply
+-  Make distractors plausible
+-  Have at least 2 but not more than 4-5 correct answers
+-  Clearly explain in question why multiple answers are correct
+-  Use in summative assessments (strict grading helps learning)
 
 ---
 
-## 📊 Viewing Your Questions
+##  Viewing Your Questions
 
 ### In Question Bank:
 - Color-coded badges show question type
@@ -146,7 +146,7 @@ Kunci Jawaban: ["A","C","D"]
 
 ---
 
-## 🔍 Comparison Table
+##  Comparison Table
 
 | Feature | Single Choice | Multiple-Answer | Essay | True/False | Short Answer |
 |---------|--------------|-----------------|-------|-----------|--------------|
@@ -158,23 +158,23 @@ Kunci Jawaban: ["A","C","D"]
 
 ---
 
-## ⚠️ Common Mistakes to Avoid
+##  Common Mistakes to Avoid
 
 ### Essay Questions:
-- ❌ Using single words as keywords (use phrases)
-- ❌ Not including enough keywords (minimum 3-5 recommended)
-- ❌ Assuming students will include keywords naturally
-- ✅ **Instead**: Choose essential concepts, explain scoring to students
+-  Using single words as keywords (use phrases)
+-  Not including enough keywords (minimum 3-5 recommended)
+-  Assuming students will include keywords naturally
+-  **Instead**: Choose essential concepts, explain scoring to students
 
 ### Multiple-Answer Questions:
-- ❌ Using `["A"]` (need minimum 2)
-- ❌ Using wrong format: `A,B,D` instead of `["A","B","D"]`
-- ❌ Mixing uppercase and lowercase: `["A","b","D"]`
-- ✅ **Instead**: Use JSON array, test format before saving
+-  Using `["A"]` (need minimum 2)
+-  Using wrong format: `A,B,D` instead of `["A","B","D"]`
+-  Mixing uppercase and lowercase: `["A","b","D"]`
+-  **Instead**: Use JSON array, test format before saving
 
 ---
 
-## 💡 Best Practices
+##  Best Practices
 
 ### For Maximum Effectiveness:
 
@@ -200,7 +200,7 @@ Kunci Jawaban: ["A","C","D"]
 
 ---
 
-## 🆘 Troubleshooting
+## � Troubleshooting
 
 ### "Format jawaban harus array JSON"
 **Problem**: Answer format is incorrect
@@ -220,7 +220,7 @@ Kunci Jawaban: ["A","C","D"]
 
 ---
 
-## 📚 Examples Repository
+##  Examples Repository
 
 ### Good Essay Question:
 ```
@@ -232,18 +232,18 @@ Keywords: "energi matahari, klorofil, ATP, fotosintesis, reaksi terang"
 ```
 Q: "Komponen dari fotosintesis meliputi..."
 Options:
-A: Cahaya matahari ✓
-B: Mitokondria ✗
-C: Klorofil ✓
-D: H₂O ✓
-E: CO₂ ✓
+A: Cahaya matahari 
+B: Mitokondria 
+C: Klorofil 
+D: H₂O 
+E: CO₂ 
 
 Answer: ["A","C","D","E"]
 ```
 
 ---
 
-## 📞 Need Help?
+## � Need Help?
 
 - Check question filters - search your questions by type
 - Review student responses - see what keywords they included
@@ -252,5 +252,5 @@ Answer: ["A","C","D","E"]
 
 ---
 
-**Happy teaching! 🎓**
+**Happy teaching! �**
 

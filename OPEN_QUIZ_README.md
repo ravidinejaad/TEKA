@@ -1,31 +1,31 @@
-# 📚 Open Quiz Feature
+﻿#  Open Quiz Feature
 
 Fitur Open Quiz memungkinkan student untuk melihat dan mengerjakan quiz yang masih terbuka (belum berakhir, status published) dari kelas mereka.
 
-## 🎯 Fitur Utama
+##  Fitur Utama
 
-✅ **View Available Quizzes**
+ **View Available Quizzes**
 - Daftar quiz yang terbuka untuk dikerjakan
 - Real-time status (terbuka/ditutup)
 - Waktu tersisa untuk setiap quiz
 
-✅ **Student Information**
+ **Student Information**
 - Berapa kali sudah dikerjakan
 - Skor terakhir
 - Apakah bisa dikerjakan ulang
 - Visualisasi quiz features (retry, jawaban, pembahasan)
 
-✅ **Search & Filter**
+ **Search & Filter**
 - Search by judul/deskripsi
 - Pagination support
 - Responsive design
 
-✅ **Smart Access Control**
+ **Smart Access Control**
 - Hanya quiz dari classes yang di-join student
 - Hanya quiz yang belum berakhir
 - Hanya quiz dengan status published
 
-## 📁 File Structure
+## � File Structure
 
 ```
 Teka/
@@ -62,7 +62,7 @@ Teka/
 └── POSTMAN_COLLECTION.json
 ```
 
-## 🚀 Quick Start
+##  Quick Start
 
 ### 1. Backend Setup (5 minutes)
 
@@ -75,7 +75,7 @@ mysql -u root -p teka_db < Backend/src/database/004_seed_open_quiz_data.sql
 cd Backend
 npm start
 
-# Expected: ✅ Server running on http://localhost:5000
+# Expected:  Server running on http://localhost:5000
 ```
 
 ### 2. Test API (5 minutes)
@@ -115,7 +115,7 @@ cd Frontend
 npm run dev
 ```
 
-## 📖 Documentation
+## � Documentation
 
 | Document | Purpose | Audience |
 |----------|---------|----------|
@@ -126,7 +126,7 @@ npm run dev
 | **Backend/TESTING_OPEN_QUIZ.md** | Testing procedures | QA/Testers |
 | **IMPLEMENTATION_CHECKLIST.md** | Step-by-step checklist | Project managers |
 
-## 🔌 API Endpoint
+## � API Endpoint
 
 ### `GET /api/quizzes/open`
 
@@ -195,7 +195,7 @@ curl -X GET "http://localhost:5000/api/quizzes/open?page=1&limit=10&search=umum"
   -H "Authorization: Bearer TOKEN"
 ```
 
-## 💡 Use Cases
+##  Use Cases
 
 ### Use Case 1: Student Views Dashboard
 1. Student login
@@ -213,20 +213,20 @@ curl -X GET "http://localhost:5000/api/quizzes/open?page=1&limit=10&search=umum"
 
 ### Use Case 3: Student Checks Time
 1. Quiz card shows "Tersisa: 30 menit"
-2. Status badge shows "✓ Terbuka"
+2. Status badge shows " Terbuka"
 3. Button says "Mulai Kuis"
 4. After time expires, status changes to "Ditutup"
 5. Button becomes disabled
 
-## 🔐 Security
+## � Security
 
-- ✅ Authentication required (JWT token)
-- ✅ Authorization verified (class membership)
-- ✅ SQL injection prevented (parameterized queries)
-- ✅ No sensitive data exposed
-- ✅ Input validation applied
+-  Authentication required (JWT token)
+-  Authorization verified (class membership)
+-  SQL injection prevented (parameterized queries)
+-  No sensitive data exposed
+-  Input validation applied
 
-## ⚡ Performance
+##  Performance
 
 - **Response Time**: < 500ms (typical)
 - **Database Queries**: Optimized with indexes
@@ -234,7 +234,7 @@ curl -X GET "http://localhost:5000/api/quizzes/open?page=1&limit=10&search=umum"
 - **Search**: LIKE operator on indexed fields
 - **Caching**: Can be added for static data
 
-## 🧪 Testing
+##  Testing
 
 ### Manual Testing
 See `Backend/TESTING_OPEN_QUIZ.md` for 8 test scenarios
@@ -250,7 +250,7 @@ ab -n 100 -c 10 \
   http://localhost:5000/api/quizzes/open
 ```
 
-## 📊 Database Schema
+##  Database Schema
 
 ### Quizzes Table
 ```sql
@@ -279,7 +279,7 @@ CREATE TABLE quizzes (
 );
 ```
 
-## 🔄 Data Flow
+##  Data Flow
 
 ```
 Student Browser
@@ -303,7 +303,7 @@ Frontend Component: Display quizzes
 Student Views Quiz List
 ```
 
-## 🚨 Error Handling
+## � Error Handling
 
 | Error | Status | Message |
 |-------|--------|---------|
@@ -313,7 +313,7 @@ Student Views Quiz List
 | Limit exceeds max | 400 | Limit maksimal 100 |
 | Server error | 500 | Terjadi kesalahan server |
 
-## 🎓 For Developers
+## � For Developers
 
 ### Understanding the Code
 
@@ -362,7 +362,7 @@ if (difficulty) {
 }
 ```
 
-## 🐛 Troubleshooting
+## � Troubleshooting
 
 ### Problem: No quizzes returned
 **Solution:**
@@ -382,7 +382,7 @@ if (difficulty) {
 2. Verify LIKE operator in SQL
 3. Test with known keywords
 
-## 📈 Future Enhancements
+##  Future Enhancements
 
 1. **Filters**
    - By category
@@ -404,7 +404,7 @@ if (difficulty) {
    - Faceted search
    - Advanced filters
 
-## 📞 Support
+## � Support
 
 ### Documentation
 - **Quick Start:** `OPEN_QUIZ_QUICK_START.md`
@@ -429,7 +429,7 @@ A: Currently sorted by `waktu_selesai ASC`. Can add sorting parameter.
 **Q: Is there a timeout for quiz attempts?**
 A: No, timeout is handled by `quiz_attempts` table with `waktu_batas`.
 
-## 🎯 Success Metrics
+##  Success Metrics
 
 After deployment, track:
 - API response time (< 500ms)
@@ -438,11 +438,11 @@ After deployment, track:
 - Quiz attempt rate
 - User engagement time
 
-## 📜 License & Credits
+## � License & Credits
 
 Developed as part of Teka Quiz System.
 
-## 🔗 Related Features
+## � Related Features
 
 - Quiz Attempt System (`quiz_attempts` table)
 - Results & Grading (`results` routes)

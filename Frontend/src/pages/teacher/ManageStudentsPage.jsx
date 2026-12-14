@@ -1,16 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { classAPI, teacherAPI } from '../../utils/api';
+import { useClassMembersMonitor } from '../../hooks/useClassMembersMonitor';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import { toast } from '../../components/ui/Toast';
 import { 
   ArrowLeft,
-  UserPlus,
   Trash2,
   Copy,
   CheckCircle,
-  Users
+  Users,
+  RefreshCw
 } from 'lucide-react';
 
 export default function ManageStudentsPage() {
@@ -18,67 +19,65 @@ export default function ManageStudentsPage() {
   const navigate = useNavigate();
 
   const [classData, setClassData] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingClass, setLoadingClass] = useState(true);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  const handleNewMembers = useCallback((added) => {
+    if (added.length === 1) {
+      toast.success(`${added[0].nama || 'Siswa baru'} masuk ke kelas!`);
+    } else if (added.length > 1) {
+      toast.success(`${added.length} siswa baru masuk ke kelas!`);
+    }
+  }, []);
+
+  const {
+    members,
+    totalMembers,
+    loading: loadingMembers,
+    refreshing: refreshingMembers,
+    lastCheckedAt,
+    isNewMember,
+    refresh: refreshMembers,
+  } = useClassMembersMonitor(classId, {
+    intervalMs: 5000,
+    enabled: Boolean(classId),
+    onNewMembers: handleNewMembers,
+  });
+
   useEffect(() => {
     if (classId) {
-      fetchData();
+      fetchClassInfo();
     } else {
       setError('Class ID tidak ditemukan');
-      setLoading(false);
+      setLoadingClass(false);
     }
   }, [classId]);
 
-  const fetchData = async () => {
+  const fetchClassInfo = async () => {
     try {
-      setLoading(true);
+      setLoadingClass(true);
       setError(null);
 
-      // Get class data
       const classResponse = await teacherAPI.getClasses();
-      console.log('ManageStudents - classResponse:', classResponse);
-      
       const classes = classResponse?.data?.classes || classResponse?.classes || [];
-      console.log('ManageStudents - parsed classes:', classes);
-      
       const foundClass = classes.find(c => String(c.id_kelas) === String(classId));
-      console.log('ManageStudents - foundClass:', foundClass);
-      
+
       if (foundClass) {
         setClassData(foundClass);
       } else {
         setError('Kelas tidak ditemukan');
       }
-
-      // Get members
-      const membersResponse = await classAPI.getMembers(classId);
-      console.log('ManageStudents - membersResponse:', membersResponse);
-      
-      // Parse members: backend returns { data: { members: [], pagination: {} } }
-      let membersList = [];
-      if (Array.isArray(membersResponse)) {
-        membersList = membersResponse;
-      } else if (membersResponse?.data?.members && Array.isArray(membersResponse.data.members)) {
-        membersList = membersResponse.data.members;
-      } else if (membersResponse?.members && Array.isArray(membersResponse.members)) {
-        membersList = membersResponse.members;
-      } else if (membersResponse?.data && Array.isArray(membersResponse.data)) {
-        membersList = membersResponse.data;
-      }
-      
-      console.log('ManageStudents - parsed membersList:', membersList);
-      setMembers(membersList);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      setError(error.message || 'Gagal memuat data');
-      toast.error(error.message || 'Gagal memuat data');
+    } catch (err) {
+      console.error('Error fetching class data:', err);
+      setError(err.message || 'Gagal memuat data');
+      toast.error(err.message || 'Gagal memuat data');
     } finally {
-      setLoading(false);
+      setLoadingClass(false);
     }
   };
+
+  const loading = loadingClass || loadingMembers;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(classData.kode_kelas);
@@ -93,7 +92,7 @@ export default function ManageStudentsPage() {
     try {
       await classAPI.removeMember(classId, memberId);
       toast.success('Siswa berhasil dikeluarkan');
-      fetchData(); // Refresh
+      refreshMembers();
     } catch (error) {
       console.error('Remove member error:', error);
       toast.error('Gagal mengeluarkan siswa');
@@ -184,11 +183,33 @@ export default function ManageStudentsPage() {
 
       {/* Members List */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Users className="w-5 h-5" />
-            Daftar Siswa ({members.length})
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Users className="w-5 h-5 text-purple-600" />
+                Daftar Siswa ({totalMembers || members.length})
+              </h2>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Deteksi Otomatis Aktif
+              </span>
+            </div>
+            {lastCheckedAt && (
+              <p className="text-xs text-slate-500 mt-1">
+                Terakhir dicek: {lastCheckedAt.toLocaleTimeString('id-ID')}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refreshMembers}
+            disabled={refreshingMembers}
+            icon={RefreshCw}
+          >
+            {refreshingMembers ? 'Menyegarkan...' : 'Segarkan'}
+          </Button>
         </div>
 
         {members.length === 0 ? (
@@ -201,49 +222,70 @@ export default function ManageStudentsPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {members.map((member) => (
-              <div
-                key={member.id_user || member.id_anggota}
-                className="border border-slate-200 rounded-lg p-4 flex items-center justify-between hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
-                    <span className="text-purple-600 font-bold text-lg">
-                      {(member.nama || member.name || '?')[0].toUpperCase()}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-900">
-                      {member.nama || member.name || 'Unnamed'}
-                    </p>
-                    <p className="text-sm text-slate-600">
-                      {member.email || 'No email'}
-                    </p>
-                    {member.tanggal_bergabung && (
-                      <p className="text-xs text-slate-500">
-                        Bergabung: {new Date(member.tanggal_bergabung).toLocaleDateString('id-ID')}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRemoveMember(member.id_anggota || member.id_user)}
-                  icon={Trash2}
-                  className="text-red-600 hover:bg-red-50 border-red-200"
+            {members.map((member) => {
+              const joinedDate = member.tanggal_gabung || member.tanggal_bergabung;
+              const isNew = isNewMember(member);
+              return (
+                <div
+                  key={member.id_user || member.id_anggota}
+                  className={`border rounded-lg p-4 flex items-center justify-between gap-3 transition-all ${
+                    isNew
+                      ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
+                      : 'border-slate-200 hover:shadow-md'
+                  }`}
                 >
-                  Keluarkan
-                </Button>
-              </div>
-            ))}
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
+                      <span className="text-purple-600 font-bold text-lg">
+                        {(member.nama || member.name || '?')[0].toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-slate-900 truncate">
+                          {member.nama || member.name || 'Unnamed'}
+                        </p>
+                        {isNew && (
+                          <Badge variant="success" size="sm">
+                            Baru Masuk
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-slate-600 truncate">
+                        {member.email || 'No email'}
+                      </p>
+                      {joinedDate && (
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Bergabung: {new Date(joinedDate).toLocaleString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRemoveMember(member.id_anggota || member.id_user)}
+                    icon={Trash2}
+                    className="text-red-600 hover:bg-red-50 border-red-200 shrink-0"
+                  >
+                    Keluarkan
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* Instructions */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-        <h3 className="font-bold text-blue-900 mb-3">📝 Cara Menambah Siswa:</h3>
+        <h3 className="font-bold text-blue-900 mb-3"> Cara Menambah Siswa:</h3>
         <ol className="list-decimal list-inside space-y-2 text-sm text-blue-800">
           <li>Salin kode kelas dengan tombol "Salin" di atas</li>
           <li>Bagikan kode tersebut kepada siswa (via WhatsApp, email, dll)</li>

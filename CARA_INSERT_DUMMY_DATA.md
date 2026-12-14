@@ -1,13 +1,13 @@
-# 📊 CARA INSERT DUMMY DATA KE DATABASE
+﻿#  CARA INSERT DUMMY DATA KE DATABASE
 
 **File:** `Backend/scripts/seed_dummy_data.sql`  
 **Tujuan:** Menambahkan data dummy untuk testing (users, kelas, kuis, soal)
 
 ---
 
-## 🎯 DATA YANG AKAN DITAMBAHKAN
+##  DATA YANG AKAN DITAMBAHKAN
 
-### **👥 USERS (7 Users)**
+### **� USERS (7 Users)**
 
 #### **Teachers (2):**
 - **Pak Budi Santoso**
@@ -31,7 +31,7 @@
 
 ---
 
-### **🎓 CLASSES (3 Kelas)**
+### **� CLASSES (3 Kelas)**
 
 | Kelas | Kode | Guru | Members | Quizzes |
 |-------|------|------|---------|---------|
@@ -41,7 +41,7 @@
 
 ---
 
-### **📝 QUIZZES (5 Kuis Total)**
+### ** QUIZZES (5 Kuis Total)**
 
 #### **Published (4 Kuis):**
 
@@ -80,7 +80,7 @@
 
 ---
 
-## 🚀 CARA MENJALANKAN
+##  CARA MENJALANKAN
 
 ### **Metode 1: MySQL Workbench (Recommended)**
 
@@ -88,7 +88,7 @@
 2. Connect ke database `teka_db`
 3. File → Open SQL Script
 4. Pilih file: `Backend/scripts/seed_dummy_data.sql`
-5. Klik tombol **Execute** (⚡ icon) atau tekan `Ctrl + Shift + Enter`
+5. Klik tombol **Execute** ( icon) atau tekan `Ctrl + Shift + Enter`
 6. Tunggu hingga selesai (~2-3 detik)
 7. Lihat output summary di bagian bawah
 
@@ -128,7 +128,7 @@ Masukkan password MySQL ketika diminta.
 
 ---
 
-## ✅ VERIFIKASI DATA BERHASIL MASUK
+##  VERIFIKASI DATA BERHASIL MASUK
 
 ### **Cek di MySQL:**
 
@@ -159,7 +159,7 @@ WHERE q.status = 'published';
 
 ---
 
-## 🧪 TESTING SETELAH INSERT
+##  TESTING SETELAH INSERT
 
 ### **Test 1: Login sebagai Student Ahmad**
 
@@ -207,33 +207,33 @@ WHERE q.status = 'published';
 
 ---
 
-## 🔐 ACCESS RULES (SETELAH UPDATE)
+## � ACCESS RULES (SETELAH UPDATE)
 
-### ✅ **ALLOWED:**
+###  **ALLOWED:**
 - Student hanya bisa lihat kuis dari **kelas yang diikuti**
 - Student hanya bisa lihat kuis **status published**
 - Student yang bukan member kelas **TIDAK BISA** akses kuis kelas lain
 
-### ❌ **BLOCKED:**
+###  **BLOCKED:**
 - Ahmad **TIDAK BISA** akses "Ujian Tengah Semester" (MTK 10B) karena bukan member
 - Rudi **TIDAK BISA** akses "Kuis Tata Bahasa" (BIND 10A) karena bukan member
 - Student **TIDAK BISA** lihat "Latihan Trigonometri" (Draft)
 
 ---
 
-## 📊 ENROLLMENT MATRIX
+##  ENROLLMENT MATRIX
 
 | Student | MTK 10A | MTK 10B | BIND 10A |
 |---------|---------|---------|----------|
-| Ahmad   | ✅      | ❌      | ✅       |
-| Siti    | ✅      | ❌      | ✅       |
-| Rudi    | ❌      | ✅      | ❌       |
-| Dewi    | ❌      | ✅      | ❌       |
-| Andi    | ❌      | ❌      | ✅       |
+| Ahmad   |       |       |        |
+| Siti    |       |       |        |
+| Rudi    |       |       |        |
+| Dewi    |       |       |        |
+| Andi    |       |       |        |
 
 ---
 
-## 🎯 TESTING CHECKLIST
+##  TESTING CHECKLIST
 
 Setelah insert data dummy:
 
@@ -252,7 +252,7 @@ Setelah insert data dummy:
 
 ---
 
-## 🔧 TROUBLESHOOTING
+##  TROUBLESHOOTING
 
 ### **Problem 1: Error "Duplicate entry"**
 **Solution:**
@@ -309,7 +309,7 @@ $2b$10$rZ5F8xQH.qX5Jf8V6HhqC.5kDnZK9V0XE9kP8vQC8LkJZqWqN1K5K
 
 ---
 
-## 📝 NOTES
+##  NOTES
 
 1. **Password semua user:** `password123` (untuk testing saja)
 2. **Kode akses kuis:**
@@ -320,17 +320,17 @@ $2b$10$rZ5F8xQH.qX5Jf8V6HhqC.5kDnZK9V0XE9kP8vQC8LkJZqWqN1K5K
 
 ---
 
-## 🎉 SETELAH BERHASIL
+##  SETELAH BERHASIL
 
 Anda siap untuk:
-- ✅ Test flow complete: Login → Browse Kuis → Start Quiz → Submit → See Result
-- ✅ Test access control: Student hanya lihat kuis kelasnya
-- ✅ Test quiz dengan kode akses
-- ✅ Demo aplikasi ke klien/dosen
+-  Test flow complete: Login → Browse Kuis → Start Quiz → Submit → See Result
+-  Test access control: Student hanya lihat kuis kelasnya
+-  Test quiz dengan kode akses
+-  Demo aplikasi ke klien/dosen
 
 ---
 
-**Happy Testing!** 🚀
+**Happy Testing!** 
 
 ---
 

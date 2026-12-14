@@ -183,7 +183,7 @@ export default function QuestionCard({
           {/* Info untuk multiple choice */}
           {isMultipleChoice && (
             <p className="text-xs text-slate-500 italic mt-4 p-3 bg-blue-50 rounded-lg border border-blue-100">
-              💡 Anda bisa memilih lebih dari satu jawaban untuk soal ini.
+              Anda bisa memilih lebih dari satu jawaban untuk soal ini.
             </p>
           )}
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { teacherAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -462,7 +462,7 @@ export default function CreateQuizPage() {
                           {q.options.map((opt, i) => (
                             <div key={i} className={opt.label === q.kunci_jawaban ? 'text-green-600 font-semibold' : ''}>
                               {opt.label}. {opt.teks}
-                              {opt.label === q.kunci_jawaban && ' ✓'}
+                              {opt.label === q.kunci_jawaban && ' '}
                             </div>
                           ))}
                         </div>
@@ -470,14 +470,14 @@ export default function CreateQuizPage() {
                       {q.jenis_soal === 'benar_salah' && (
                         <div className="text-sm">
                           <span className="text-green-600 font-semibold">
-                            Jawaban: {q.kunci_jawaban?.toLowerCase() === 'benar' ? 'Benar' : 'Salah'} ✓
+                            Jawaban: {q.kunci_jawaban?.toLowerCase() === 'benar' ? 'Benar' : 'Salah'} 
                           </span>
                         </div>
                       )}
                       {q.jenis_soal === 'isian_singkat' && (
                         <div className="text-sm">
                           <span className="text-green-600 font-semibold">
-                            Kunci Jawaban: {q.kunci_jawaban} ✓
+                            Kunci Jawaban: {q.kunci_jawaban} 
                           </span>
                         </div>
                       )}
@@ -669,7 +669,7 @@ export default function CreateQuizPage() {
                 />
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                   <p className="text-xs text-amber-800">
-                    💡 Soal Isian Singkat dinilai otomatis. Pastikan kunci jawaban singkat, jelas, dan sesuai dengan jawaban yang diharapkan dari siswa.
+                     Soal Isian Singkat dinilai otomatis. Pastikan kunci jawaban singkat, jelas, dan sesuai dengan jawaban yang diharapkan dari siswa.
                   </p>
                 </div>
               </div>

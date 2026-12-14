@@ -1,20 +1,20 @@
-# ✅ UPDATE: Halaman Detail Kelas dengan Daftar Kuis
+﻿#  UPDATE: Halaman Detail Kelas dengan Daftar Kuis
 
-## 🎯 Yang Diubah
+##  Yang Diubah
 
-### **1. Halaman Baru: ClassDetailPage.jsx** ✨
+### **1. Halaman Baru: ClassDetailPage.jsx** 
 **File:** `Frontend/src/pages/dashboard/ClassDetailPage.jsx`
 
 **Features:**
-- ✅ Header kelas dengan info lengkap (nama, kode, deskripsi, jumlah siswa)
-- ✅ Daftar kuis yang tersedia di kelas
-- ✅ Badge status kuis (Tersedia, Belum Dimulai, Sudah Berakhir, Ditutup)
-- ✅ Badge "Kode Akses" untuk kuis yang memerlukan kode
-- ✅ Badge "Sudah Dikerjakan" untuk kuis yang sudah dikerjakan
-- ✅ Info lengkap per kuis: durasi, jumlah soal, waktu mulai/selesai
-- ✅ Tombol "Mulai Kuis" (disabled jika tidak tersedia)
-- ✅ Validasi kode akses saat start kuis
-- ✅ Empty state jika belum ada kuis
+-  Header kelas dengan info lengkap (nama, kode, deskripsi, jumlah siswa)
+-  Daftar kuis yang tersedia di kelas
+-  Badge status kuis (Tersedia, Belum Dimulai, Sudah Berakhir, Ditutup)
+-  Badge "Kode Akses" untuk kuis yang memerlukan kode
+-  Badge "Sudah Dikerjakan" untuk kuis yang sudah dikerjakan
+-  Info lengkap per kuis: durasi, jumlah soal, waktu mulai/selesai
+-  Tombol "Mulai Kuis" (disabled jika tidak tersedia)
+-  Validasi kode akses saat start kuis
+-  Empty state jika belum ada kuis
 
 **Navigation:**
 - Klik kelas di ClassesPage → Redirect ke ClassDetailPage
@@ -22,7 +22,7 @@
 
 ---
 
-### **2. Update ClassesPage.jsx** ✅
+### **2. Update ClassesPage.jsx** 
 **File:** `Frontend/src/pages/dashboard/ClassesPage.jsx`
 
 **Changes:**
@@ -38,12 +38,12 @@ onClick={() => navigate(`/dashboard/class-detail?classId=${cls.id_kelas}`)}
 
 ---
 
-### **3. Update App.jsx** ✅
+### **3. Update App.jsx** 
 **File:** `Frontend/src/App.jsx`
 
 **Changes:**
-- ✅ Import ClassDetailPage
-- ✅ Tambah route `/dashboard/class-detail`
+-  Import ClassDetailPage
+-  Tambah route `/dashboard/class-detail`
 
 **Route Structure:**
 ```javascript
@@ -58,7 +58,7 @@ onClick={() => navigate(`/dashboard/class-detail?classId=${cls.id_kelas}`)}
 
 ---
 
-## 📸 Screenshot Flow
+## � Screenshot Flow
 
 ```
 ClassesPage (Daftar Kelas)
@@ -72,11 +72,11 @@ QuizPlayPage (Pengerjaan Kuis)
 
 ---
 
-## 🔧 Backend Requirements
+##  Backend Requirements
 
 **Endpoints yang Digunakan:**
-1. ✅ `GET /api/classes/:id` - Get class details
-2. ✅ `GET /api/quizzes/classes/:classId` - Get quizzes by class
+1.  `GET /api/classes/:id` - Get class details
+2.  `GET /api/quizzes/classes/:classId` - Get quizzes by class
 
 **Data Structure Expected:**
 
@@ -114,7 +114,7 @@ QuizPlayPage (Pengerjaan Kuis)
 
 ---
 
-## 🎨 UI Features
+##  UI Features
 
 ### **Status Badge Logic:**
 ```javascript
@@ -150,7 +150,7 @@ QuizPlayPage (Pengerjaan Kuis)
 
 ---
 
-## ✅ Testing Checklist
+##  Testing Checklist
 
 ### **1. Display Data**
 - [ ] Header kelas tampil dengan data lengkap
@@ -181,21 +181,21 @@ QuizPlayPage (Pengerjaan Kuis)
 
 ---
 
-## 🐛 Known Issues & Limitations
+## � Known Issues & Limitations
 
 1. **Backend Data:**
-   - ⚠️ Pastikan endpoint `GET /api/quizzes/classes/:classId` sudah ada
-   - ⚠️ Field `has_attempted` belum diimplementasi di backend
-   - ⚠️ Field `total_soal` / `questionCount` mungkin berbeda per backend
+   -  Pastikan endpoint `GET /api/quizzes/classes/:classId` sudah ada
+   -  Field `has_attempted` belum diimplementasi di backend
+   -  Field `total_soal` / `questionCount` mungkin berbeda per backend
 
 2. **UI:**
-   - ⚠️ Belum ada pagination (muat semua kuis)
-   - ⚠️ Belum ada filter/search kuis
-   - ⚠️ Belum ada sort (by date, title, status)
+   -  Belum ada pagination (muat semua kuis)
+   -  Belum ada filter/search kuis
+   -  Belum ada sort (by date, title, status)
 
 ---
 
-## 🚀 Next Steps (Optional)
+##  Next Steps (Optional)
 
 1. **Backend:** Tambah field `has_attempted` di response quizzes
 2. **Backend:** Tambah endpoint untuk count attempts per quiz per user
@@ -205,9 +205,9 @@ QuizPlayPage (Pengerjaan Kuis)
 
 ---
 
-## 📊 Build Status
+##  Build Status
 
-**Build:** ✅ SUCCESS (7.31s)  
+**Build:**  SUCCESS (7.31s)  
 **Modules:** 2,439  
 **Output Size:** 480.26 KB (gzip: 131.01 KB)  
 **Errors:** NONE  
@@ -216,4 +216,4 @@ QuizPlayPage (Pengerjaan Kuis)
 
 **Author:** Kiro AI  
 **Date:** Update Class Detail  
-**Status:** ✅ READY FOR TESTING
+**Status:**  READY FOR TESTING

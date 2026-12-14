@@ -1,6 +1,6 @@
-# Debug Guide - Rata-rata Skor NaN Issue
+﻿# Debug Guide - Rata-rata Skor NaN Issue
 
-## 🔍 Penyebab Masalah
+##  Penyebab Masalah
 
 NaN muncul biasanya karena:
 1. **Tidak ada data quiz attempts** di database
@@ -8,7 +8,7 @@ NaN muncul biasanya karena:
 3. **Query database tidak return hasil yang seharusnya**
 4. **Frontend tidak parsing angka dengan benar**
 
-## ✅ Solusi Step by Step
+##  Solusi Step by Step
 
 ### Step 1: Check Database Data
 
@@ -157,7 +157,7 @@ const history = await query(
 );
 ```
 
-## 🧪 Testing Checklist
+##  Testing Checklist
 
 - [ ] Database ada quiz_attempts dengan status 'graded'
 - [ ] skor column berisi angka valid (bukan NULL)
@@ -166,7 +166,7 @@ const history = await query(
 - [ ] Number conversion di frontend berfungsi
 - [ ] Math.round() return integer bukan NaN
 
-## 📊 Expected vs Actual
+##  Expected vs Actual
 
 ### Expected:
 ```
@@ -185,7 +185,7 @@ Average Score: NaN
 Best Score: NaN
 ```
 
-## 🔧 Quick Fix
+##  Quick Fix
 
 Jika sudah ada data tapi masih NaN, lakukan:
 
@@ -214,7 +214,7 @@ Jika sudah ada data tapi masih NaN, lakukan:
    - Check response body
    - Ensure skor is number tidak string
 
-## 📝 Log Output untuk Debug
+##  Log Output untuk Debug
 
 Add console.log di HistoryPage.jsx:
 
@@ -252,7 +252,7 @@ const fetchHistory = async () => {
 
 Buka console dan lihat output untuk identify di mana masalahnya.
 
-## 🚨 Common Issues & Solutions
+## � Common Issues & Solutions
 
 ### Issue 1: skor is NULL in database
 **Solution**: Update quiz_attempts set skor = 0 WHERE skor IS NULL;
@@ -269,7 +269,7 @@ Buka console dan lihat output untuk identify di mana masalahnya.
 ### Issue 5: query return empty array
 **Solution**: Check user_id dan status filter di WHERE clause
 
-## ✅ Verification Steps
+##  Verification Steps
 
 Setelah fix, verify dengan:
 
@@ -286,7 +286,7 @@ console.log('Avg Score:', avgScore);  // Should be number
 // Content should be number tidak NaN
 ```
 
-## 🎯 Final Checklist
+##  Final Checklist
 
 - [ ] Database ada data quiz_attempts
 - [ ] Data sudah di-grading

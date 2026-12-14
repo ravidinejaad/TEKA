@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QuestionCard from '../../components/quiz/QuestionCard';
 import ProgressBar from '../../components/quiz/ProgressBar';
@@ -8,6 +8,7 @@ import Modal from '../../components/ui/Modal';
 import Loader from '../../components/ui/Loader';
 import { toast } from '../../components/ui/Toast';
 import { useQuiz } from '../../context/QuizContext';
+import { quizAPI } from '../../utils/api';
 import {
   ArrowLeft,
   ArrowRight,
@@ -79,24 +80,34 @@ export default function QuizPlayPage() {
 
         if (focusWarningCountRef.current === 1) {
           // 1st violation - warn
-          toast.error(`⚠️ Jangan keluar tab saat ujian! (Peringatan 1/3)`);
+          toast.error(` Jangan keluar tab saat ujian! (Peringatan 1/3)`);
         } else if (focusWarningCountRef.current === 2) {
           // 2nd violation - final warning
-          toast.error(`⚠️ FINAL WARNING! (Peringatan 2/3) - Keluar lagi = Ujian langsung submit dengan nilai 0!`);
+          toast.error(` FINAL WARNING! (Peringatan 2/3) - Keluar lagi = Ujian langsung submit dengan nilai 0!`);
         } else if (focusWarningCountRef.current >= 3) {
-          // 3rd violation - auto submit with 0 score
-          toast.error('❌ Ujian ditutup: Semua jawaban dikosongkan dan nilai = 0!');
+          // 3rd violation - force submit with zero score
+          toast.error(' Ujian ditutup: Terdeteksi kecurangan. Nilai = 0!');
           
-          // Auto submit immediately with empty answers
+          // Clear all answers and force submit with violation flag
           setTimeout(async () => {
             try {
-              await submitQuiz();
+              // Delete all saved answers from backend
+              const answerPromises = Object.keys(answers).map(questionId =>
+                quizAPI.saveAnswer(attemptId, {
+                  id_soal: parseInt(questionId),
+                  jawaban: '' // Empty answer
+                }).catch(err => console.warn('Failed to clear answer:', err))
+              );
+              await Promise.all(answerPromises);
+              
+              // Submit quiz with violation flag (backend will force score = 0)
+              await submitQuiz(true); // Pass violation flag
               navigate(`/quiz/result/${attemptId}`, { replace: true });
             } catch (err) {
-              console.error('Error submitting quiz:', err);
+              console.error('Error force-submitting quiz:', err);
               navigate('/dashboard/my-quizzes');
             }
-          }, 1000);
+          }, 1500);
         }
       }
     };
@@ -106,7 +117,7 @@ export default function QuizPlayPage() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loaded, questions, navigate, submitQuiz, attemptId]);
+  }, [loaded, questions, navigate, submitQuiz, attemptId, answers]);
 
   // Prevent accidental exit / reload
   useEffect(() => {

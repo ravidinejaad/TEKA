@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Clock,
@@ -49,31 +49,31 @@ export default function QuizPlayPage() {
   const fetchQuizData = async () => {
     setLoading(true);
     try {
-      console.log('🔍 Fetching quiz data for ID:', id);
+      console.log('Fetching quiz data for ID:', id);
       
       // Get quiz detail
       const quizRes = await quizAPI.getById(id);
-      console.log('✅ Quiz detail response:', quizRes);
+      console.log('Quiz detail response:', quizRes);
       
       if (!quizRes.success) {
         throw new Error(quizRes.message || 'Quiz tidak ditemukan');
       }
 
       const quizData = quizRes.data;
-      console.log('📝 Quiz data:', quizData);
+      console.log('Quiz data:', quizData);
       setQuiz(quizData);
 
       // Get questions
-      console.log('🔍 Fetching questions for quiz ID:', id);
+      console.log('Fetching questions for quiz ID:', id);
       const questionsRes = await quizAPI.getQuestions(id);
-      console.log('✅ Questions response:', questionsRes);
+      console.log('Questions response:', questionsRes);
       
       if (!questionsRes.success) {
         throw new Error(questionsRes.message || 'Gagal memuat soal');
       }
 
       const questionsData = questionsRes.data || [];
-      console.log('📋 Questions data:', questionsData);
+      console.log('Questions data:', questionsData);
       
       if (questionsData.length === 0) {
         throw new Error('Quiz ini belum memiliki soal');
@@ -82,23 +82,23 @@ export default function QuizPlayPage() {
       setQuestions(questionsData);
 
       // Start attempt
-      console.log('🚀 Starting quiz attempt...');
+      console.log('Starting quiz attempt...');
       const attemptRes = await quizAttemptAPI.start(id);
-      console.log('✅ Attempt response:', attemptRes);
+      console.log('Attempt response:', attemptRes);
       
       if (!attemptRes.success) {
         throw new Error(attemptRes.message || 'Gagal memulai quiz');
       }
 
       const attemptData = attemptRes.data;
-      console.log('✅ Attempt started:', attemptData);
+      console.log('Attempt started:', attemptData);
       setAttemptId(attemptData.id_percobaan);
       setStartTime(new Date());
       setTimeRemaining(quizData.durasi_menit * 60); // Convert to seconds
 
       toast.success('Quiz dimulai! Semoga sukses!');
     } catch (error) {
-      console.error('❌ Error fetching quiz:', error);
+      console.error('Error fetching quiz:', error);
       toast.error(error.message || 'Gagal memuat quiz');
       
       // Delay before redirect to show error
@@ -130,7 +130,7 @@ export default function QuizPlayPage() {
 
     setSubmitting(true);
     try {
-      console.log('📤 Submitting quiz...');
+      console.log('Submitting quiz...');
       console.log('Attempt ID:', attemptId);
       console.log('Answers:', answers);
       
@@ -140,19 +140,19 @@ export default function QuizPlayPage() {
         jawaban: answers[q.id_soal] || '',
       }));
 
-      console.log('📋 Answer data to submit:', answerData);
+      console.log('Answer data to submit:', answerData);
 
       const submitRes = await quizAttemptAPI.submitAnswers(attemptId, answerData);
-      console.log('✅ Submit response:', submitRes);
+      console.log('Submit response:', submitRes);
       
       if (!submitRes.success) {
         throw new Error(submitRes.message || 'Gagal submit jawaban');
       }
 
       // Complete attempt
-      console.log('🏁 Completing attempt...');
+      console.log('Completing attempt...');
       const completeRes = await quizAttemptAPI.complete(attemptId);
-      console.log('✅ Complete response:', completeRes);
+      console.log('Complete response:', completeRes);
       
       if (!completeRes.success) {
         throw new Error(completeRes.message || 'Gagal menyelesaikan quiz');
@@ -161,10 +161,10 @@ export default function QuizPlayPage() {
       toast.success('Quiz berhasil disubmit!');
       
       // Redirect to result page
-      console.log('🎯 Redirecting to result page...');
+      console.log(' Redirecting to result page...');
       navigate(`/dashboard/quiz-result/${attemptId}`);
     } catch (error) {
-      console.error('❌ Error submitting quiz:', error);
+      console.error('Error submitting quiz:', error);
       toast.error(error.message || 'Gagal submit quiz');
     } finally {
       setSubmitting(false);

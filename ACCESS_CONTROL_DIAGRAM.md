@@ -1,10 +1,10 @@
-# 🔐 ACCESS CONTROL DIAGRAM
+﻿# � ACCESS CONTROL DIAGRAM
 
 **Revisi 4:** Quiz Access Rules Visualization
 
 ---
 
-## 📊 SYSTEM ARCHITECTURE
+##  SYSTEM ARCHITECTURE
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -41,7 +41,7 @@
 
 ---
 
-## 🎯 ACCESS FLOW - STUDENT VIEW QUIZZES
+##  ACCESS FLOW - STUDENT VIEW QUIZZES
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -67,17 +67,17 @@
                             ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │  RESULT: Ahmad sees 3 quizzes                                   │
-│  ✅ Ulangan Aljabar (MTK10A) - published                        │
-│  ✅ Latihan Geometri (MTK10A) - published                       │
-│  ✅ Kuis Tata Bahasa (BIND10) - published                       │
-│  ❌ Latihan Trigonometri (MTK10A) - draft (hidden)             │
-│  ❌ Ujian Tengah Semester (MTK10B) - not enrolled              │
+│   Ulangan Aljabar (MTK10A) - published                        │
+│   Latihan Geometri (MTK10A) - published                       │
+│   Kuis Tata Bahasa (BIND10) - published                       │
+│   Latihan Trigonometri (MTK10A) - draft (hidden)             │
+│   Ujian Tengah Semester (MTK10B) - not enrolled              │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🔒 ACCESS FLOW - STUDENT OPEN QUIZ DETAIL
+## � ACCESS FLOW - STUDENT OPEN QUIZ DETAIL
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -98,28 +98,28 @@
 │  │                                                            │  │
 │  │  2. CHECK ROLE: student                                   │  │
 │  │     ├─ Check status:                                      │  │
-│  │     │  if status !== 'published': ❌ 403 Forbidden        │  │
-│  │     │  → Status: published ✅                             │  │
+│  │     │  if status !== 'published':  403 Forbidden        │  │
+│  │     │  → Status: published                              │  │
 │  │     │                                                      │  │
 │  │     └─ Check membership:                                  │  │
 │  │        SELECT id_anggota FROM class_members               │  │
 │  │        WHERE id_kelas = 1 (MTK10A)                        │  │
 │  │          AND id_user = 3 (Ahmad)                          │  │
-│  │        → Found! ✅ Ahmad is member                        │  │
+│  │        → Found!  Ahmad is member                        │  │
 │  │                                                            │  │
 │  │  3. Return quiz details (without answers)                 │  │
 │  └───────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                             ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  RESULT: ✅ ALLOWED                                             │
+│  RESULT:  ALLOWED                                             │
 │  Ahmad can see quiz detail and start the quiz                   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## ❌ ACCESS DENIED - STUDENT TRY ACCESS OTHER CLASS QUIZ
+##  ACCESS DENIED - STUDENT TRY ACCESS OTHER CLASS QUIZ
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -140,20 +140,20 @@
 │  │                                                            │  │
 │  │  2. CHECK ROLE: student                                   │  │
 │  │     ├─ Check status:                                      │  │
-│  │     │  Status: published ✅                               │  │
+│  │     │  Status: published                                │  │
 │  │     │                                                      │  │
 │  │     └─ Check membership:                                  │  │
 │  │        SELECT id_anggota FROM class_members               │  │
 │  │        WHERE id_kelas = 2 (MTK10B)                        │  │
 │  │          AND id_user = 3 (Ahmad)                          │  │
-│  │        → NOT FOUND! ❌ Ahmad bukan member MTK10B         │  │
+│  │        → NOT FOUND!  Ahmad bukan member MTK10B         │  │
 │  │                                                            │  │
 │  │  3. Return 403 Forbidden                                  │  │
 │  └───────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
                             ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  RESULT: ❌ ACCESS DENIED                                       │
+│  RESULT:  ACCESS DENIED                                       │
 │  Response: 403 Forbidden                                        │
 │  Message: "Anda bukan anggota kelas ini"                        │
 └─────────────────────────────────────────────────────────────────┘
@@ -161,7 +161,7 @@
 
 ---
 
-## 👨‍🏫 TEACHER ACCESS - NO RESTRICTION
+## �‍� TEACHER ACCESS - NO RESTRICTION
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -171,22 +171,22 @@
 ┌─────────────────────────────────────────────────────────────────┐
 │  GET /api/teacher/quizzes                                       │
 │  → Returns ALL quizzes created by Pak Budi                      │
-│     ✅ Including DRAFT quizzes                                  │
-│     ✅ From ALL classes he teaches                              │
+│      Including DRAFT quizzes                                  │
+│      From ALL classes he teaches                              │
 └─────────────────────────────────────────────────────────────────┘
                             ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │  RESULT: Teacher sees ALL his quizzes                           │
-│  ✅ Ulangan Aljabar (MTK10A) - published                        │
-│  ✅ Latihan Geometri (MTK10A) - published                       │
-│  ✅ Latihan Trigonometri (MTK10A) - draft                       │
-│  ✅ Ujian Tengah Semester (MTK10B) - published                  │
+│   Ulangan Aljabar (MTK10A) - published                        │
+│   Latihan Geometri (MTK10A) - published                       │
+│   Latihan Trigonometri (MTK10A) - draft                       │
+│   Ujian Tengah Semester (MTK10B) - published                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 📊 DATABASE RELATIONSHIPS
+##  DATABASE RELATIONSHIPS
 
 ```
 users                    classes
@@ -222,7 +222,7 @@ users                    classes
 
 ---
 
-## 🎯 ACCESS MATRIX VISUALIZATION
+##  ACCESS MATRIX VISUALIZATION
 
 ```
                     QUIZZES
@@ -235,25 +235,25 @@ users                    classes
                        │                   │              │
     ┌──────────────────┼───────────────────┼──────────────┼─────────┐
     │                  │                   │              │         │
-    │  AHMAD    ───────✅──────────────────❌─────────────✅        │
+    │  AHMAD    ──────────────────────────────────────        │
     │                  │                   │              │         │
-    │  SITI     ───────✅──────────────────❌─────────────✅        │
+    │  SITI     ──────────────────────────────────────        │
     │                  │                   │              │         │
-    │  RUDI     ───────❌──────────────────✅─────────────❌        │
+    │  RUDI     ──────────────────────────────────────        │
     │                  │                   │              │         │
-    │  DEWI     ───────❌──────────────────✅─────────────❌        │
+    │  DEWI     ──────────────────────────────────────        │
     │                  │                   │              │         │
-    │  ANDI     ───────❌──────────────────❌─────────────✅        │
+    │  ANDI     ──────────────────────────────────────        │
     │                                                               │
     └───────────────────────────────────────────────────────────────┘
     
-    ✅ = Can access (enrolled in class)
-    ❌ = Cannot access (not enrolled)
+     = Can access (enrolled in class)
+     = Cannot access (not enrolled)
 ```
 
 ---
 
-## 🔐 SECURITY LAYERS
+## � SECURITY LAYERS
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -304,7 +304,7 @@ users                    classes
 
 ---
 
-## 📝 CODE SNIPPETS
+##  CODE SNIPPETS
 
 ### **Frontend Filter (QuizzesPage.jsx):**
 ```javascript
@@ -313,7 +313,7 @@ const allQuizzes = [];
 classes.forEach((cls) => {
   if (cls.quizzes && Array.isArray(cls.quizzes)) {
     cls.quizzes.forEach((quiz) => {
-      // ✅ FILTER: Only published
+      //  FILTER: Only published
       if (quiz.status === 'published') {
         allQuizzes.push({
           ...quiz,
@@ -353,26 +353,26 @@ if (req.user.role === 'student') {
 
 ---
 
-## ✅ SUMMARY
+##  SUMMARY
 
 ### **Access Rules:**
-1. ✅ Student hanya lihat kuis dari **kelas yang diikuti**
-2. ✅ Student hanya lihat kuis **status published**
-3. ✅ Student **tidak bisa** akses draft quiz
-4. ✅ Student **tidak bisa** akses kuis kelas lain
-5. ✅ Teacher bisa lihat **semua kuis** yang dia buat (termasuk draft)
-6. ✅ Admin memiliki **full access** (future implementation)
+1.  Student hanya lihat kuis dari **kelas yang diikuti**
+2.  Student hanya lihat kuis **status published**
+3.  Student **tidak bisa** akses draft quiz
+4.  Student **tidak bisa** akses kuis kelas lain
+5.  Teacher bisa lihat **semua kuis** yang dia buat (termasuk draft)
+6.  Admin memiliki **full access** (future implementation)
 
 ### **Security Implemented:**
-- ✅ JWT Authentication
-- ✅ Role-based access control
-- ✅ Resource ownership check
-- ✅ Enrollment verification
-- ✅ Status check
-- ✅ Frontend filtering
+-  JWT Authentication
+-  Role-based access control
+-  Resource ownership check
+-  Enrollment verification
+-  Status check
+-  Frontend filtering
 
 ---
 
 **Diagram Version:** 1.0  
 **Revisi:** 4 - Access Control  
-**Status:** ✅ Implemented & Tested
+**Status:**  Implemented & Tested

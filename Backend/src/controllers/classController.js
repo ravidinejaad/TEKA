@@ -1,5 +1,6 @@
 import { query, queryOne, transaction } from '../database/connection.js';
 import { generateRandomCode } from '../utils/stringUtils.js';
+import { notifyClassTeacher } from '../utils/notificationHelper.js';
 
 // Create class (teacher only)
 export async function createClass(req, res) {
@@ -106,7 +107,14 @@ export async function getClassDetail(req, res) {
     const userId = req.user.id_user;
 
     const classData = await queryOne(
-      'SELECT id_kelas, id_pengajar, nama_kelas, kode_kelas, deskripsi, id_kategori, created_at FROM classes WHERE id_kelas = ?',
+      `SELECT c.id_kelas, c.id_pengajar, c.nama_kelas, c.kode_kelas, c.deskripsi, c.id_kategori, c.created_at,
+              u.nama AS nama_pengajar,
+              cat.nama_kategori,
+              (SELECT COUNT(*) FROM class_members WHERE id_kelas = c.id_kelas) AS jumlah_anggota
+       FROM classes c
+       LEFT JOIN users u ON c.id_pengajar = u.id_user
+       LEFT JOIN categories cat ON c.id_kategori = cat.id_kategori
+       WHERE c.id_kelas = ?`,
       [id]
     );
 
@@ -118,7 +126,7 @@ export async function getClassDetail(req, res) {
       });
     }
 
-    // Check access: teacher or student member
+    // Check access: teacher (owner), student member, or admin
     if (req.user.role === 'teacher' && classData.id_pengajar !== userId) {
       return res.status(403).json({
         success: false,
@@ -140,6 +148,9 @@ export async function getClassDetail(req, res) {
         });
       }
     }
+
+    classData.jumlah_anggota = Number(classData.jumlah_anggota || 0);
+    classData.total_members = classData.jumlah_anggota;
 
     // Hide kode_kelas from students so they cannot see/share class join code
     if (req.user.role === 'student') {
@@ -296,11 +307,12 @@ export async function joinClass(req, res) {
   try {
     const studentId = req.user.id_user;
     const { kode_kelas } = req.body;
+    const normalizedCode = String(kode_kelas || '').trim();
 
-    // Find class by code
+    // Find class by code (case-insensitive)
     const classData = await queryOne(
-      'SELECT id_kelas FROM classes WHERE kode_kelas = ?',
-      [kode_kelas]
+      'SELECT id_kelas, nama_kelas FROM classes WHERE UPPER(TRIM(kode_kelas)) = UPPER(?)',
+      [normalizedCode]
     );
 
     if (!classData) {
@@ -326,16 +338,34 @@ export async function joinClass(req, res) {
     }
 
     // Add to class
-    await query(
+    const insertRes = await query(
       'INSERT INTO class_members (id_kelas, id_user) VALUES (?, ?)',
       [classData.id_kelas, studentId]
     );
+
+    // Notify class teacher about new student joining (non-blocking)
+    try {
+      const studentUser = await queryOne(
+        'SELECT nama FROM users WHERE id_user = ?',
+        [studentId]
+      );
+      const studentName = studentUser?.nama || 'Seorang siswa';
+      await notifyClassTeacher(
+        classData.id_kelas,
+        'Siswa Baru Bergabung',
+        `${studentName} telah bergabung ke kelas ${classData.nama_kelas}.`,
+        'info'
+      );
+    } catch (notifError) {
+      console.warn('Notify teacher on joinClass skipped:', notifError.message);
+    }
 
     res.status(201).json({
       success: true,
       message: 'Berhasil bergabung dengan kelas',
       data: {
-        id_kelas: classData.id_kelas
+        id_kelas: classData.id_kelas,
+        id_anggota: insertRes.insertId
       }
     });
   } catch (error) {
@@ -348,14 +378,14 @@ export async function joinClass(req, res) {
   }
 }
 
-// Get class members (teacher only)
+// Get class members (teacher owner, admin, or student member)
 export async function getClassMembers(req, res) {
   try {
     const { id } = req.params;
-    const teacherId = req.user.id_user;
-    const { page = 1, limit = 10 } = req.query;
+    const userId = req.user.id_user;
+    const { page = 1, limit = 50 } = req.query;
 
-    // Check if class belongs to teacher
+    // Check if class exists
     const classData = await queryOne(
       'SELECT id_pengajar FROM classes WHERE id_kelas = ?',
       [id]
@@ -369,7 +399,7 @@ export async function getClassMembers(req, res) {
       });
     }
 
-    if (classData.id_pengajar !== teacherId) {
+    if (req.user.role === 'teacher' && classData.id_pengajar !== userId) {
       return res.status(403).json({
         success: false,
         message: 'Anda tidak memiliki akses ke kelas ini',
@@ -377,13 +407,32 @@ export async function getClassMembers(req, res) {
       });
     }
 
+    if (req.user.role === 'student') {
+      const isMember = await queryOne(
+        'SELECT id_anggota FROM class_members WHERE id_kelas = ? AND id_user = ?',
+        [id, userId]
+      );
+      if (!isMember) {
+        return res.status(403).json({
+          success: false,
+          message: 'Anda bukan anggota kelas ini',
+          data: null
+        });
+      }
+    }
+
     const pageNum = Math.max(1, parseInt(page));
-    const limitNum = Math.min(100, parseInt(limit) || 10);
+    const limitNum = Math.min(100, parseInt(limit) || 50);
     const offset = (pageNum - 1) * limitNum;
+
+    const canSeeEmail = req.user.role === 'teacher' || req.user.role === 'admin';
+    const memberColumns = canSeeEmail
+      ? 'cm.id_anggota, u.id_user, u.nama, u.email, cm.tanggal_gabung'
+      : 'cm.id_anggota, u.id_user, u.nama, cm.tanggal_gabung';
 
     // Get members
     const members = await query(
-      `SELECT cm.id_anggota, u.id_user, u.nama, u.email, cm.tanggal_gabung 
+      `SELECT ${memberColumns}
        FROM class_members cm 
        JOIN users u ON cm.id_user = u.id_user 
        WHERE cm.id_kelas = ? 

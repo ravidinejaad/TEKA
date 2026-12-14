@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -422,14 +422,14 @@ export default function EditQuizPage() {
                               }
                             >
                               {opt.label}. {opt.teks}
-                              {(opt.label === q.kunci_jawaban || opt.teks === q.kunci_jawaban) && ' ✓'}
+                              {(opt.label === q.kunci_jawaban || opt.teks === q.kunci_jawaban) && ' '}
                             </div>
                           ))}
                         </div>
                       )}
                       {q.jenis_soal !== 'pilihan_ganda' && (
                         <p className="text-sm text-emerald-600 font-semibold">
-                          Kunci Jawaban: {q.kunci_jawaban} ✓
+                          Kunci Jawaban: {q.kunci_jawaban} 
                         </p>
                       )}
                     </div>

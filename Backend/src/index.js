@@ -61,8 +61,31 @@ app.use(cors({
 }));
 
 // ============================================
-// Health Check
+// Welcome & Health Check
 // ============================================
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: '🎓 TEKA Quiz API Server',
+    version: '1.0.0',
+    description: 'Platform kuis pembelajaran dengan fitur auto-grading',
+    endpoints: {
+      api: '/api',
+      health: '/health'
+    },
+    features: [
+      'Multiple question types (Pilihan Ganda, Benar/Salah, Essai)',
+      'Auto-grading system',
+      'Anti-cheat with violation tracking',
+      'Question & option randomization',
+      'Access code protection',
+      'Real-time notifications'
+    ],
+    status: 'running',
+    timestamp: new Date().toISOString()
+  });
+});
+
 app.get('/health', (req, res) => {
   res.json({
     success: true,

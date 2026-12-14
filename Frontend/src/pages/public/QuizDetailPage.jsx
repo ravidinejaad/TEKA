@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useQuiz } from '../../context/QuizContext';
 import { quizAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -16,6 +17,7 @@ export default function QuizDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { startQuiz } = useQuiz();
   
   const [quiz, setQuiz] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,18 +65,19 @@ export default function QuizDetailPage() {
     try {
       setStarting(true);
       
-      const payload = { id_kuis: parseInt(id) };
+      const quizId = parseInt(id);
+      
+      // Check if access code is required
       if (quiz.memerlukan_kode) {
         if (!accessCode) {
           setShowAccessCodeModal(true);
           setStarting(false);
           return;
         }
-        payload.kode_akses = accessCode;
       }
 
-      const response = await quizAPI.startAttempt(payload);
-      const attemptData = response?.data || response;
+      // Use QuizContext's startQuiz (handles shuffle on client)
+      const attemptData = await startQuiz(quizId, accessCode);
       const attemptId = attemptData?.id_percobaan;
       
       if (attemptId) {

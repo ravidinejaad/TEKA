@@ -1,4 +1,4 @@
-# Open Quiz Feature - Frontend Implementation Guide
+﻿# Open Quiz Feature - Frontend Implementation Guide
 
 ## Overview
 Panduan lengkap untuk mengimplementasikan fitur Open Quiz di Frontend yang memungkinkan student melihat dan mengerjakan quiz yang masih terbuka.
@@ -144,7 +144,7 @@ export default function OpenQuizCard({ quiz, onRetry }) {
         <div className="quiz-card__title">
           <h3>{quiz.judul}</h3>
           <span className={`status-badge ${quiz.status_kuis}`}>
-            {quiz.status_kuis === 'terbuka' ? '✓ Terbuka' : '✗ Ditutup'}
+            {quiz.status_kuis === 'terbuka' ? ' Terbuka' : ' Ditutup'}
           </span>
         </div>
       </div>
@@ -154,7 +154,7 @@ export default function OpenQuizCard({ quiz, onRetry }) {
       </div>
 
       <div className="quiz-card__class-info">
-        <span className="class-name">📚 {quiz.nama_kelas}</span>
+        <span className="class-name"> {quiz.nama_kelas}</span>
       </div>
 
       <div className="quiz-card__details">
@@ -191,16 +191,16 @@ export default function OpenQuizCard({ quiz, onRetry }) {
 
       <div className="quiz-card__features">
         {quiz.bisa_coba_ulang && (
-          <span className="feature-badge">🔄 Bisa Retry</span>
+          <span className="feature-badge"> Bisa Retry</span>
         )}
         {quiz.tampilkan_jawaban && (
-          <span className="feature-badge">✏️ Lihat Jawaban</span>
+          <span className="feature-badge">✏ Lihat Jawaban</span>
         )}
         {quiz.tampilkan_pembahasan && (
-          <span className="feature-badge">📖 Ada Pembahasan</span>
+          <span className="feature-badge">� Ada Pembahasan</span>
         )}
         {quiz.memerlukan_kode && (
-          <span className="feature-badge warning">🔐 Butuh Kode</span>
+          <span className="feature-badge warning">� Butuh Kode</span>
         )}
       </div>
 
@@ -300,7 +300,7 @@ export default function OpenQuizList() {
     return (
       <div className="open-quiz-list open-quiz-list--error">
         <div className="error-message">
-          <h3>⚠️ {error}</h3>
+          <h3> {error}</h3>
           <p>Silakan coba kembali atau hubungi administrator</p>
         </div>
       </div>
@@ -336,7 +336,7 @@ export default function OpenQuizList() {
 
       {!loading && quizzes.length === 0 && (
         <div className="empty-state">
-          <div className="empty-icon">📋</div>
+          <div className="empty-icon"></div>
           <h3>Tidak ada kuis yang tersedia</h3>
           <p>
             {search
@@ -429,7 +429,7 @@ export default function OpenQuizList() {
       }
 
       &::before {
-        content: '🔍';
+        content: '';
         position: absolute;
         left: 0.75rem;
       }
@@ -773,7 +773,7 @@ export default function StudentDashboard() {
           className={`tab ${activeTab === 'open' ? 'active' : ''}`}
           onClick={() => setActiveTab('open')}
         >
-          📋 Kuis Terbuka
+           Kuis Terbuka
         </button>
         {/* Add more tabs as needed */}
       </div>
@@ -799,10 +799,10 @@ Built-in dengan debouncing untuk performance
 Automatic pagination handling dengan limit 10 per page
 
 ### 4. Status Indicators
-- ✓ Terbuka: Green badge
-- ✗ Ditutup: Red badge
-- 🔄 Bisa Retry: Blue badge
-- 🔐 Butuh Kode: Orange badge
+-  Terbuka: Green badge
+-  Ditutup: Red badge
+-  Bisa Retry: Blue badge
+- � Butuh Kode: Orange badge
 
 ## Error Handling
 

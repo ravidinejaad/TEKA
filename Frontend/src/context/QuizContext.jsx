@@ -50,54 +50,132 @@ export function QuizProvider({ children }) {
     }
   }, [attempt?.waktu_batas]);
 
-  const startQuiz = async (quizId) => {
+  const startQuiz = async (quizId, accessCode = null) => {
     setLoading(true);
     try {
-      const res = await quizAPI.startAttempt(quizId);
-      // Backend may return { data: {...} } or { success, data } or the object directly
+      const payload = { id_kuis: quizId };
+      if (accessCode) {
+        payload.kode_akses = accessCode;
+      }
+      
+      const res = await quizAPI.startAttempt(payload);
       const attemptData = res?.data || res;
       if (!attemptData?.id_percobaan) {
         throw new Error(res?.message || 'Gagal memulai kuis. Respons tidak valid dari server.');
       }
+      
+      let questions = attemptData.questions || attemptData.soal || [];
+      
+      // Shuffle questions if randomization is enabled (do it once on client side)
+      if (attemptData.acak_soal === 1 || attemptData.acak_soal === true) {
+        console.log('Shuffling questions on client...');
+        questions = shuffleArray(questions);
+      }
+      
+      // Shuffle options if randomization is enabled
+      if (attemptData.acak_opsi === 1 || attemptData.acak_opsi === true) {
+        console.log('Shuffling options on client...');
+        questions = questions.map(q => {
+          if (q.options && q.options.length > 1) {
+            return { ...q, options: shuffleArray(q.options) };
+          }
+          return q;
+        });
+      }
+      
       setAttempt(attemptData);
-      setQuestions(attemptData.questions || attemptData.soal || []);
+      setQuestions(questions);
       setCurrentIndex(0);
       setAnswers({});
       setFlagged([]);
-      // Save only attempt info to localStorage, NOT questions (fetch from DB on page load)
+      
+      // Save to localStorage including shuffled questions order
       storage.set(STORAGE_KEYS.QUIZ_STATE, {
         id_percobaan: attemptData.id_percobaan,
         id_kuis: attemptData.id_kuis,
         waktu_mulai: attemptData.waktu_mulai,
         waktu_batas: attemptData.waktu_batas,
         durasi_menit: attemptData.durasi_menit,
-        status: attemptData.status || 'ongoing'
+        status: attemptData.status || 'ongoing',
+        questions: questions // Store shuffled questions
       });
+      
       return attemptData;
     } finally {
       setLoading(false);
     }
   };
 
+  // Fisher-Yates shuffle algorithm (client-side)
+  const shuffleArray = (array) => {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  };
+
   const loadAttempt = async (attemptId) => {
     setLoading(true);
     try {
+      // First, check if we have shuffled questions in localStorage
+      const savedState = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
+      if (savedState && String(savedState.id_percobaan) === String(attemptId) && savedState.questions) {
+        console.log('Loading shuffled questions from localStorage');
+        setQuestions(savedState.questions);
+        setAttempt(savedState);
+        
+        // Still fetch from backend to get latest answers
+        const res = await quizAPI.getAttempt(attemptId);
+        const data = res?.data || res;
+        if (!data?.id_percobaan) {
+          throw new Error('Sesi kuis tidak valid atau sudah berakhir.');
+        }
+        
+        // Load saved answers from backend
+        const savedAnswers = {};
+        const backendQuestions = data.questions || data.soal || [];
+        backendQuestions.forEach((q) => {
+          if (q.student_answer !== null && q.student_answer !== undefined) {
+            savedAnswers[q.id_soal] = q.student_answer;
+          }
+        });
+        setAnswers(savedAnswers);
+        
+        return data;
+      }
+      
+      // If no localStorage, fetch from backend
       const res = await quizAPI.getAttempt(attemptId);
       const data = res?.data || res;
       if (!data?.id_percobaan) {
         throw new Error('Sesi kuis tidak valid atau sudah berakhir.');
       }
       setAttempt(data);
-      // Always load questions from backend, not from localStorage
-      setQuestions(data.questions || data.soal || []);
-      // Save only attempt info to localStorage, NOT questions
+      
+      // Load questions from backend
+      const questions = data.questions || data.soal || [];
+      setQuestions(questions);
+      
+      // Load saved answers from backend (for continue/resume attempt)
+      const savedAnswers = {};
+      questions.forEach((q) => {
+        if (q.student_answer !== null && q.student_answer !== undefined) {
+          savedAnswers[q.id_soal] = q.student_answer;
+        }
+      });
+      setAnswers(savedAnswers);
+      
+      // Save to localStorage including questions
       storage.set(STORAGE_KEYS.QUIZ_STATE, {
         id_percobaan: data.id_percobaan,
         id_kuis: data.id_kuis,
         waktu_mulai: data.waktu_mulai,
         waktu_batas: data.waktu_batas,
         durasi_menit: data.durasi_menit,
-        status: data.status
+        status: data.status,
+        questions: questions
       });
       return data;
     } finally {
@@ -153,11 +231,12 @@ export function QuizProvider({ children }) {
     }
   };
 
-  const submitQuiz = async () => {
+  const submitQuiz = async (violationFlag = false) => {
     if (!attempt?.id_percobaan) return null;
     setSubmitting(true);
     try {
-      const res = await quizAPI.submitAttempt(attempt.id_percobaan);
+      const payload = violationFlag ? { pelanggaran: true } : {};
+      const res = await quizAPI.submitAttempt(attempt.id_percobaan, payload);
       storage.remove(STORAGE_KEYS.QUIZ_STATE);
       setAttempt(null);
       return res?.data;

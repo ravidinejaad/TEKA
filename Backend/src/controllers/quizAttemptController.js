@@ -19,7 +19,7 @@ export async function startQuizAttempt(req, res) {
 
     // Get quiz details
     const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses FROM quizzes WHERE id_kuis = ?',
+      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses, acak_soal, acak_opsi FROM quizzes WHERE id_kuis = ?',
       [id_kuis]
     );
 
@@ -102,8 +102,9 @@ export async function startQuizAttempt(req, res) {
     );
 
     if (existingAttempt) {
-      // Return existing attempt BUT also fetch questions
-      const questions = await query(
+      // Return existing attempt BUT also fetch questions in original order
+      // Client will load shuffled order from localStorage
+      let questions = await query(
         `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal
          FROM quiz_questions qq
          JOIN questions q ON qq.id_soal = q.id_soal
@@ -125,6 +126,7 @@ export async function startQuizAttempt(req, res) {
               { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
             ];
           }
+          
           questionsWithOptions.push({ ...q, options: options || [] });
         } else {
           questionsWithOptions.push({ ...q, options: [] });
@@ -140,6 +142,8 @@ export async function startQuizAttempt(req, res) {
           waktu_batas: null,
           durasi_menit: quiz.durasi_menit,
           jumlah_soal: questions.length,
+          acak_soal: quiz.acak_soal,
+          acak_opsi: quiz.acak_opsi,
           questions: questionsWithOptions
         }
       });
@@ -161,7 +165,7 @@ export async function startQuizAttempt(req, res) {
       }
     }
 
-    // Create new attempt
+    // Create new attempt (keep old attempts for history)
     const waktuBatas = new Date(now.getTime() + quiz.durasi_menit * 60000);
 
     const result = await query(
@@ -172,7 +176,7 @@ export async function startQuizAttempt(req, res) {
     const attemptId = result.insertId;
 
     // Get quiz questions
-    const questions = await query(
+    let questions = await query(
       `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal
        FROM quiz_questions qq
        JOIN questions q ON qq.id_soal = q.id_soal
@@ -181,10 +185,18 @@ export async function startQuizAttempt(req, res) {
       [id_kuis]
     );
 
+    console.log('Quiz randomization settings:', {
+      acak_soal: quiz.acak_soal,
+      acak_opsi: quiz.acak_opsi,
+      questions_count: questions.length
+    });
+
+    console.log('ℹ️ Randomization will be handled on client-side');
+
     // Get options for multiple choice & true/false questions
     const questionsWithOptions = [];
     for (const q of questions) {
-      if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'benar_salah') {
+      if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'benar_salah' || q.jenis_soal === 'pilihan_ganda_multiple') {
         let options = await query(
           'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
           [q.id_soal]
@@ -195,6 +207,7 @@ export async function startQuizAttempt(req, res) {
             { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
           ];
         }
+        
         questionsWithOptions.push({ ...q, options: options || [] });
       } else {
         questionsWithOptions.push({ ...q, options: [] });
@@ -210,6 +223,8 @@ export async function startQuizAttempt(req, res) {
         waktu_batas: waktuBatas,
         durasi_menit: quiz.durasi_menit,
         jumlah_soal: questions.length,
+        acak_soal: quiz.acak_soal,
+        acak_opsi: quiz.acak_opsi,
         questions: questionsWithOptions
       }
     });
@@ -388,6 +403,7 @@ export async function submitQuiz(req, res) {
   try {
     const { id } = req.params;
     const userId = req.user.id_user;
+    const { pelanggaran } = req.body; // Get violation flag from request
 
     // Get attempt
     const attempt = await queryOne(
@@ -416,26 +432,40 @@ export async function submitQuiz(req, res) {
     if (now > new Date(attempt.waktu_batas)) {
       // Auto-submit due to timeout
       await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ? WHERE id_percobaan = ?',
-        ['submitted', now, id]
+        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ?, pelanggaran = ? WHERE id_percobaan = ?',
+        ['submitted', now, pelanggaran ? true : false, id]
       );
     } else {
       // Manual submit
       await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ? WHERE id_percobaan = ?',
-        ['submitted', now, id]
+        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ?, pelanggaran = ? WHERE id_percobaan = ?',
+        ['submitted', now, pelanggaran ? true : false, id]
       );
     }
 
-    // Grade the quiz
-    await gradeQuiz(id);
+    // Grade the quiz (if violation, force score to 0)
+    if (pelanggaran) {
+      console.log(`⚠️ Violation detected for attempt ${id} - forcing score to 0`);
+      await query(
+        'UPDATE quiz_attempts SET skor = 0, status = ? WHERE id_percobaan = ?',
+        ['graded', id]
+      );
+      // Mark all answers as incorrect
+      await query(
+        'UPDATE quiz_answers SET is_benar = false, poin = 0 WHERE id_percobaan = ?',
+        [id]
+      );
+    } else {
+      // Normal grading
+      await gradeQuiz(id);
+    }
 
     // Get results
     const result = await getQuizResult(id);
 
     res.json({
       success: true,
-      message: 'Kuis berhasil disubmit',
+      message: pelanggaran ? 'Kuis disubmit dengan pelanggaran' : 'Kuis berhasil disubmit',
       data: result
     });
   } catch (error) {
@@ -573,25 +603,61 @@ function gradeAnswer(studentAnswer, correctAnswer, questionType, options = []) {
     return matchedKeywords.length >= (keywords.length / 2);
   }
 
-  // Handle pilihan_ganda and benar_salah
-  if (options && options.length > 0 && (questionType === 'pilihan_ganda' || questionType === 'benar_salah')) {
+  // Handle benar_salah - special case with auto-generated options
+  if (questionType === 'benar_salah') {
+    // If no options in DB, generate default options
+    let benarSalahOptions = options;
+    if (!options || options.length === 0) {
+      benarSalahOptions = [
+        { label_opsi: 'A', teks_opsi: 'Benar' },
+        { label_opsi: 'B', teks_opsi: 'Salah' }
+      ];
+    }
+    
+    // Student answer could be: "A", "B", "Benar", or "Salah"
+    // Correct answer is: "Benar" or "Salah"
+    
+    // Case 1: Student answered with label (A/B)
+    const optByLabel = benarSalahOptions.find(o => 
+      String(o.label_opsi).trim().toLowerCase() === sAnsLower
+    );
+    if (optByLabel && String(optByLabel.teks_opsi).trim().toLowerCase() === cAnsLower) {
+      return true;
+    }
+    
+    // Case 2: Student answered with text (Benar/Salah) - direct match
+    if (sAnsLower === cAnsLower) {
+      return true;
+    }
+    
+    // Case 3: Correct answer is label (A/B), student answered text
+    const optByCorrectLabel = benarSalahOptions.find(o => 
+      String(o.label_opsi).trim().toLowerCase() === cAnsLower
+    );
+    if (optByCorrectLabel && String(optByCorrectLabel.teks_opsi).trim().toLowerCase() === sAnsLower) {
+      return true;
+    }
+    
+    return false;
+  }
+
+  // Handle pilihan_ganda with options
+  if (options && options.length > 0 && questionType === 'pilihan_ganda') {
+    // Student answered with label (A/B/C/D)
     const optByStudentLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === sAnsLower);
     if (optByStudentLabel && String(optByStudentLabel.teks_opsi).trim().toLowerCase() === cAnsLower) return true;
 
+    // Correct answer is label, student answered with text
     const optByCorrectLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === cAnsLower);
     if (optByCorrectLabel && String(optByCorrectLabel.teks_opsi).trim().toLowerCase() === sAnsLower) return true;
   }
 
-  switch (questionType) {
-    case 'benar_salah':
-      return normalizeString(studentAnswer) === normalizeString(correctAnswer);
-
-    case 'isian_singkat':
-      return compareAnswers(studentAnswer, correctAnswer);
-
-    default:
-      return false;
+  // Handle isian_singkat
+  if (questionType === 'isian_singkat') {
+    return compareAnswers(studentAnswer, correctAnswer);
   }
+
+  return false;
 }
 
 // Get quiz results helper

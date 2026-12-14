@@ -72,10 +72,12 @@ export default function Navbar() {
       <>
         <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-purple-100 shadow-sm h-16">
           <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2 font-bold text-xl text-purple-700">
-              <span className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center font-black shadow-md shadow-purple-200">
-                T
-              </span>
+            <Link to="/" className="flex items-center gap-2.5 font-bold text-xl text-purple-700">
+              <img
+                src="/logo.png"
+                alt="TEKA Logo"
+                className="w-9 h-9 rounded-xl object-contain"
+              />
               <span>TEKA</span>
             </Link>
             <div className="text-xs font-bold text-purple-800 bg-purple-100 px-3.5 py-1.5 rounded-full border border-purple-300 flex items-center gap-1.5 shadow-sm">
@@ -96,9 +98,11 @@ export default function Navbar() {
         <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 to-indigo-500 text-white flex items-center justify-center font-extrabold shadow-md shadow-purple-200 group-hover:scale-105 transition-transform">
-              T
-            </div>
+            <img
+              src="/logo.png"
+              alt="TEKA Logo"
+              className="w-9 h-9 rounded-xl object-contain group-hover:scale-105 transition-transform"
+            />
             <span className="font-bold text-xl text-slate-900 tracking-tight flex items-center gap-1">
               TEKA
               <span className="text-purple-600 text-xs font-black px-1.5 py-0.5 rounded-md bg-purple-50 uppercase tracking-widest border border-purple-100">

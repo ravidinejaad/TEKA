@@ -219,7 +219,7 @@ export default function AdminQuizzesPage() {
                     <tr key={quiz.id} className="hover:bg-slate-50">
                       <td className="px-6 py-4">
                         <div className="font-semibold text-slate-900">{quiz.title}</div>
-                        <div className="text-xs text-slate-500">⏱️ {quiz.durasi_menit} menit</div>
+                        <div className="text-xs text-slate-500">{quiz.durasi_menit} menit</div>
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-600">{quiz.className}</td>
                       <td className="px-6 py-4">

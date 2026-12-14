@@ -708,15 +708,20 @@ export async function closeQuiz(req, res) {
 }
 
 
-// Get open quizzes (published and not closed, before end time)
+// Get open/class quizzes for student (with accurate summary stats)
 export async function getOpenQuizzes(req, res) {
   try {
     const userId = req.user.id_user;
-    const { page = 1, limit = 10, search } = req.query;
+    const { page = 1, limit = 10, search, include_all } = req.query;
+    const showAllNonDraft = include_all === 'true' || include_all === '1';
 
-    // Get all classes user is member of
+    // Get all valid classes user is a member of
     const userClasses = await query(
-      'SELECT id_kelas FROM class_members WHERE id_user = ?',
+      `SELECT c.id_kelas, c.nama_kelas
+       FROM class_members cm
+       JOIN classes c ON cm.id_kelas = c.id_kelas
+       WHERE cm.id_user = ?
+       ORDER BY c.created_at DESC`,
       [userId]
     );
 
@@ -726,6 +731,12 @@ export async function getOpenQuizzes(req, res) {
         message: 'Tidak ada kuis yang tersedia',
         data: {
           quizzes: [],
+          enrolled_classes: [],
+          summary: {
+            total_quizzes: 0,
+            available_quizzes: 0,
+            total_classes: 0
+          },
           pagination: {
             current_page: 1,
             per_page: parseInt(limit) || 10,
@@ -741,75 +752,112 @@ export async function getOpenQuizzes(req, res) {
     const limitNum = Math.min(100, parseInt(limit) || 10);
     const offset = (pageNum - 1) * limitNum;
 
-    // Build where clause
     const placeholders = classIds.map(() => '?').join(',');
-    let whereClause = `q.id_kelas IN (${placeholders}) AND q.status = 'published' AND q.waktu_selesai > NOW()`;
+    const now = new Date();
+
+    // Summary stats across ALL non-draft quizzes in student's joined classes
+    const allClassQuizzes = await query(
+      `SELECT q.id_kuis, q.status, q.waktu_mulai, q.waktu_selesai, q.bisa_coba_ulang
+       FROM quizzes q
+       WHERE q.id_kelas IN (${placeholders}) AND q.status IN ('published', 'closed')`,
+      classIds
+    );
+
+    const completedCountsRes = await query(
+      `SELECT id_kuis, COUNT(*) as completed_count
+       FROM quiz_attempts
+       WHERE id_user = ? AND status IN ('submitted', 'graded')
+       GROUP BY id_kuis`,
+      [userId]
+    );
+    const completedByQuiz = new Map(
+      completedCountsRes.map((r) => [r.id_kuis, Number(r.completed_count || 0)])
+    );
+
+    let availableQuizCount = 0;
+    for (const q of allClassQuizzes) {
+      const startOk = !q.waktu_mulai || new Date(q.waktu_mulai) <= now;
+      const endOk = !q.waktu_selesai || new Date(q.waktu_selesai) > now;
+      const completedCount = completedByQuiz.get(q.id_kuis) || 0;
+      const retryOk = Boolean(q.bisa_coba_ulang) || completedCount === 0;
+      if (q.status === 'published' && startOk && endOk && retryOk) {
+        availableQuizCount++;
+      }
+    }
+
+    // Build where clause for list
+    let whereClause = showAllNonDraft
+      ? `q.id_kelas IN (${placeholders}) AND q.status IN ('published', 'closed')`
+      : `q.id_kelas IN (${placeholders}) AND q.status = 'published' AND (q.waktu_selesai IS NULL OR q.waktu_selesai > NOW())`;
     let params = [...classIds];
 
     if (search) {
-      whereClause += ' AND (q.judul LIKE ? OR q.deskripsi LIKE ?)';
+      whereClause += ' AND (q.judul LIKE ? OR q.deskripsi LIKE ? OR c.nama_kelas LIKE ?)';
       const searchTerm = `%${search}%`;
-      params.push(searchTerm, searchTerm);
+      params.push(searchTerm, searchTerm, searchTerm);
     }
 
     // Get count
     const countResult = await queryOne(
-      `SELECT COUNT(*) as total FROM quizzes q WHERE ${whereClause}`,
+      `SELECT COUNT(*) as total
+       FROM quizzes q
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       WHERE ${whereClause}`,
       params
     );
 
-    // Get quizzes basic info
+    // Get quizzes basic info (include id_kelas & status!)
     const quizzes = await query(
       `SELECT 
-        q.id_kuis, q.judul, q.deskripsi, q.durasi_menit, q.waktu_mulai, 
-        q.waktu_selesai, q.bisa_coba_ulang, q.tampilkan_jawaban, 
-        q.tampilkan_pembahasan, q.created_at,
+        q.id_kuis, q.id_kelas, q.judul, q.deskripsi, q.status, q.durasi_menit,
+        q.waktu_mulai, q.waktu_selesai, q.bisa_coba_ulang, q.tampilkan_jawaban, 
+        q.tampilkan_pembahasan, q.memerlukan_kode, q.created_at,
         c.nama_kelas,
         TIMESTAMPDIFF(MINUTE, NOW(), q.waktu_selesai) as sisa_waktu
        FROM quizzes q
        JOIN classes c ON q.id_kelas = c.id_kelas
        WHERE ${whereClause}
-       ORDER BY q.waktu_selesai ASC
+       ORDER BY (q.status = 'published' AND (q.waktu_selesai IS NULL OR q.waktu_selesai > NOW())) DESC,
+                q.waktu_selesai ASC,
+                q.created_at DESC
        LIMIT ? OFFSET ?`,
       [...params, limitNum, offset]
     );
 
-    // Get attempt data for each quiz separately
     const formattedQuizzes = [];
     for (const quiz of quizzes) {
-      let sudahDikerjakan = 0;
+      const completedCount = completedByQuiz.get(quiz.id_kuis) || 0;
       let skorTerakhir = null;
       let totalSoal = 0;
 
       try {
-        const attemptData = await queryOne(
-          'SELECT COUNT(*) as count FROM quiz_attempts WHERE id_kuis = ? AND id_user = ?',
-          [quiz.id_kuis, userId]
-        );
-        sudahDikerjakan = attemptData?.count || 0;
-
         const scoreData = await queryOne(
-          'SELECT skor FROM quiz_attempts WHERE id_kuis = ? AND id_user = ? ORDER BY created_at DESC LIMIT 1',
-          [quiz.id_kuis, userId]
+          'SELECT skor FROM quiz_attempts WHERE id_kuis = ? AND id_user = ? AND status IN (?, ?) ORDER BY id_percobaan DESC LIMIT 1',
+          [quiz.id_kuis, userId, 'submitted', 'graded']
         );
-        skorTerakhir = scoreData?.skor || null;
+        skorTerakhir = scoreData?.skor ?? null;
 
         const soalData = await queryOne(
           'SELECT COUNT(*) as count FROM quiz_questions WHERE id_kuis = ?',
           [quiz.id_kuis]
         );
-        totalSoal = soalData?.count || 0;
+        totalSoal = Number(soalData?.count || 0);
       } catch (err) {
         console.error('Error getting quiz details:', err);
       }
 
+      const startOk = !quiz.waktu_mulai || new Date(quiz.waktu_mulai) <= now;
+      const endOk = !quiz.waktu_selesai || new Date(quiz.waktu_selesai) > now;
+      const isOpen = quiz.status === 'published' && startOk && endOk;
+      const canAttempt = isOpen && (Boolean(quiz.bisa_coba_ulang) || completedCount === 0);
+
       formattedQuizzes.push({
         ...quiz,
-        sudah_dikerjakan: sudahDikerjakan,
+        sudah_dikerjakan: completedCount,
         skor_terakhir: skorTerakhir,
         total_soal: totalSoal,
-        status_kuis: quiz.sisa_waktu > 0 ? 'terbuka' : 'ditutup',
-        bisa_dikerjakan: quiz.sisa_waktu > 0 && (!quiz.bisa_coba_ulang ? sudahDikerjakan === 0 : true)
+        status_kuis: isOpen ? 'terbuka' : 'ditutup',
+        bisa_dikerjakan: canAttempt
       });
     }
 
@@ -818,11 +866,17 @@ export async function getOpenQuizzes(req, res) {
       message: 'Daftar kuis terbuka berhasil diambil',
       data: {
         quizzes: formattedQuizzes,
+        enrolled_classes: userClasses,
+        summary: {
+          total_quizzes: allClassQuizzes.length,
+          available_quizzes: availableQuizCount,
+          total_classes: userClasses.length
+        },
         pagination: {
           current_page: pageNum,
           per_page: limitNum,
-          total: countResult.total || 0,
-          total_pages: Math.ceil((countResult.total || 0) / limitNum)
+          total: Number(countResult?.total || 0),
+          total_pages: Math.ceil(Number(countResult?.total || 0) / limitNum)
         }
       }
     });
