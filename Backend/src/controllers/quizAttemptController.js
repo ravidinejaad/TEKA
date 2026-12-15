@@ -1,113 +1,120 @@
-import { query, queryOne, transaction } from '../database/connection.js';
-import { compareAnswers, normalizeString } from '../utils/stringUtils.js';
+import { col, getNextSequence } from '../database/connection.js';
+import { compareAnswers } from '../utils/stringUtils.js';
 import { notifyQuizCompleted } from '../utils/notificationHelper.js';
 
 // Shared helper to load quiz questions with options and optional student answers
 async function loadAttemptQuestions(quizId, attemptId = null) {
-  const questions = await query(
-    `SELECT qq.id_kuis_soal, qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal
-     FROM quiz_questions qq
-     JOIN questions q ON qq.id_soal = q.id_soal
-     WHERE qq.id_kuis = ?
-     ORDER BY qq.urutan`,
-    [quizId]
-  );
+  const qzid = Number(quizId);
+  const qqList = await col('quiz_questions')
+    .find({ id_kuis: qzid })
+    .sort({ urutan: 1 })
+    .toArray();
 
-  const answersMap = new Map();
-  if (attemptId) {
-    const savedAnswers = await query(
-      'SELECT id_soal, jawaban FROM quiz_answers WHERE id_percobaan = ?',
-      [attemptId]
-    );
-    for (const ans of savedAnswers) {
-      answersMap.set(ans.id_soal, ans.jawaban);
-    }
-  }
+  if (qqList.length === 0) return [];
 
-  const result = [];
-  for (const q of questions) {
-    let options = [];
-    if (
-      q.jenis_soal === 'pilihan_ganda' ||
-      q.jenis_soal === 'pilihan_ganda_multiple' ||
-      q.jenis_soal === 'benar_salah'
-    ) {
-      options = await query(
-        'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
-        [q.id_soal]
-      );
-      if ((!options || options.length === 0) && q.jenis_soal === 'benar_salah') {
-        options = [
-          { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
-          { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
-        ];
-      }
-    }
+  const questionIds = qqList.map((qq) => qq.id_soal);
 
-    result.push({
-      ...q,
-      options: options || [],
-      ...(attemptId ? { student_answer: answersMap.has(q.id_soal) ? answersMap.get(q.id_soal) : null } : {})
+  const [questionDocs, optionDocs, savedAnswers] = await Promise.all([
+    col('questions').find({ id_soal: { $in: questionIds } }).toArray(),
+    col('question_options')
+      .find(
+        { id_soal: { $in: questionIds } },
+        { projection: { _id: 0, id_soal: 1, id_opsi: 1, label_opsi: 1, teks_opsi: 1, urutan: 1 } }
+      )
+      .sort({ urutan: 1 })
+      .toArray(),
+    attemptId
+      ? col('quiz_answers').find({ id_percobaan: Number(attemptId) }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  const qMap = new Map(questionDocs.map((q) => [q.id_soal, q]));
+  const optMap = new Map();
+  for (const opt of optionDocs) {
+    if (!optMap.has(opt.id_soal)) optMap.set(opt.id_soal, []);
+    optMap.get(opt.id_soal).push({
+      id_opsi: opt.id_opsi,
+      label_opsi: opt.label_opsi,
+      teks_opsi: opt.teks_opsi,
     });
   }
 
-  return result;
-}
+  const answersMap = new Map(savedAnswers.map((a) => [a.id_soal, a.jawaban]));
 
-// Fisher-Yates shuffle algorithm
-function shuffleArray(array) {
-  const shuffled = [...array];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
+  return qqList
+    .map((qq) => {
+      const q = qMap.get(qq.id_soal);
+      if (!q) return null;
+
+      let options = [];
+      if (
+        q.jenis_soal === 'pilihan_ganda' ||
+        q.jenis_soal === 'pilihan_ganda_multiple' ||
+        q.jenis_soal === 'benar_salah'
+      ) {
+        options = optMap.get(q.id_soal) || [];
+        if (options.length === 0 && q.jenis_soal === 'benar_salah') {
+          options = [
+            { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+            { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 },
+          ];
+        }
+      }
+
+      return {
+        id_kuis_soal: qq.id_kuis_soal,
+        id_soal: qq.id_soal,
+        bobot: qq.bobot,
+        urutan: qq.urutan,
+        pertanyaan: q.pertanyaan,
+        jenis_soal: q.jenis_soal,
+        options,
+        ...(attemptId
+          ? { student_answer: answersMap.has(qq.id_soal) ? answersMap.get(qq.id_soal) : null }
+          : {}),
+      };
+    })
+    .filter(Boolean);
 }
 
 // Start quiz attempt
 export async function startQuizAttempt(req, res) {
   try {
-    const userId = req.user.id_user;
-    const { id_kuis, kode_akses } = req.body;
+    const userId = Number(req.user.id_user);
+    const quizId = Number(req.body.id_kuis);
+    const { kode_akses } = req.body;
 
-    // Get quiz details
-    const quiz = await queryOne(
-      'SELECT id_kuis, id_kelas, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, memerlukan_kode, kode_akses, acak_soal, acak_opsi, batas_keluar FROM quizzes WHERE id_kuis = ?',
-      [id_kuis]
-    );
+    const quiz = await col('quizzes').findOne({ id_kuis: quizId });
 
     if (!quiz) {
       return res.status(404).json({
         success: false,
         message: 'Kuis tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
-    // Check if quiz is published
     if (quiz.status !== 'published') {
       return res.status(400).json({
         success: false,
         message: 'Kuis belum dipublikasikan atau sudah ditutup',
-        data: null
+        data: null,
       });
     }
 
-    // Check if student is member of class
-    const isMember = await queryOne(
-      'SELECT id_anggota FROM class_members WHERE id_kelas = ? AND id_user = ?',
-      [quiz.id_kelas, userId]
+    const isMember = await col('class_members').findOne(
+      { id_kelas: quiz.id_kelas, id_user: userId },
+      { projection: { id_anggota: 1 } }
     );
 
     if (!isMember) {
       return res.status(403).json({
         success: false,
         message: 'Anda bukan anggota kelas ini',
-        data: null
+        data: null,
       });
     }
 
-    // Check if quiz is within time window
     const now = new Date();
     const startTime = quiz.waktu_mulai ? new Date(quiz.waktu_mulai) : null;
     const endTime = quiz.waktu_selesai ? new Date(quiz.waktu_selesai) : null;
@@ -116,7 +123,7 @@ export async function startQuizAttempt(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Kuis belum dimulai',
-        data: null
+        data: null,
       });
     }
 
@@ -124,14 +131,13 @@ export async function startQuizAttempt(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Kuis sudah berakhir',
-        data: null
+        data: null,
       });
     }
 
-    // Check for existing ongoing attempt FIRST (resume with saved answers & server-ticking timer)
-    const existingAttempt = await queryOne(
-      'SELECT id_percobaan, waktu_mulai, waktu_batas, jumlah_keluar FROM quiz_attempts WHERE id_kuis = ? AND id_user = ? AND status = ? ORDER BY waktu_mulai DESC LIMIT 1',
-      [id_kuis, userId, 'ongoing']
+    const existingAttempt = await col('quiz_attempts').findOne(
+      { id_kuis: quizId, id_user: userId, status: 'ongoing' },
+      { sort: { waktu_mulai: -1 } }
     );
 
     const normalizedBatasKeluar =
@@ -142,22 +148,22 @@ export async function startQuizAttempt(req, res) {
     if (existingAttempt) {
       const deadline = new Date(existingAttempt.waktu_batas);
       if (now >= deadline) {
-        await query(
-          'UPDATE quiz_attempts SET status = ?, waktu_kirim = ? WHERE id_percobaan = ?',
-          ['submitted', deadline, existingAttempt.id_percobaan]
+        await col('quiz_attempts').updateOne(
+          { id_percobaan: existingAttempt.id_percobaan },
+          { $set: { status: 'submitted', waktu_kirim: deadline, updated_at: now } }
         );
         await gradeQuiz(existingAttempt.id_percobaan);
-        notifyQuizCompleted(existingAttempt.id_percobaan).catch(() => { });
+        notifyQuizCompleted(existingAttempt.id_percobaan).catch(() => {});
 
         if (!quiz.bisa_coba_ulang) {
           return res.status(400).json({
             success: false,
             message: 'Waktu pengerjaan Anda sebelumnya telah habis dan jawaban sudah dikirim otomatis.',
-            data: { expired_attempt_id: existingAttempt.id_percobaan }
+            data: { expired_attempt_id: existingAttempt.id_percobaan },
           });
         }
       } else {
-        const questionsWithOptions = await loadAttemptQuestions(id_kuis, existingAttempt.id_percobaan);
+        const questionsWithOptions = await loadAttemptQuestions(quizId, existingAttempt.id_percobaan);
         const remainingSeconds = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000));
 
         return res.status(200).json({
@@ -176,19 +182,18 @@ export async function startQuizAttempt(req, res) {
             batas_keluar: normalizedBatasKeluar,
             jumlah_keluar: Number(existingAttempt.jumlah_keluar || 0),
             resumed: true,
-            questions: questionsWithOptions
-          }
+            questions: questionsWithOptions,
+          },
         });
       }
     }
 
-    // Check access code if required (only for brand-new attempts)
     if (quiz.memerlukan_kode) {
       if (!kode_akses) {
         return res.status(400).json({
           success: false,
           message: 'Kode akses diperlukan untuk memulai kuis ini',
-          data: null
+          data: null,
         });
       }
 
@@ -196,37 +201,45 @@ export async function startQuizAttempt(req, res) {
         return res.status(403).json({
           success: false,
           message: 'Kode akses salah. Silakan coba lagi.',
-          data: null
+          data: null,
         });
       }
     }
 
-    // Check retry policy if not allowed to retry
     if (!quiz.bisa_coba_ulang) {
-      const completedAttempt = await queryOne(
-        'SELECT id_percobaan FROM quiz_attempts WHERE id_kuis = ? AND id_user = ? AND status IN (?, ?)',
-        [id_kuis, userId, 'submitted', 'graded']
+      const completedAttempt = await col('quiz_attempts').findOne(
+        { id_kuis: quizId, id_user: userId, status: { $in: ['submitted', 'graded'] } },
+        { projection: { id_percobaan: 1 } }
       );
 
       if (completedAttempt) {
         return res.status(400).json({
           success: false,
           message: 'Anda sudah menyelesaikan kuis ini dan tidak bisa mengulang',
-          data: null
+          data: null,
         });
       }
     }
 
-    // Create new attempt (keep old attempts for history)
     const waktuBatas = new Date(now.getTime() + quiz.durasi_menit * 60000);
+    const attemptId = await getNextSequence('quiz_attempts');
 
-    const result = await query(
-      'INSERT INTO quiz_attempts (id_kuis, id_user, waktu_mulai, waktu_batas, status) VALUES (?, ?, ?, ?, ?)',
-      [id_kuis, userId, now, waktuBatas, 'ongoing']
-    );
+    await col('quiz_attempts').insertOne({
+      id_percobaan: attemptId,
+      id_kuis: quizId,
+      id_user: userId,
+      waktu_mulai: now,
+      waktu_batas: waktuBatas,
+      waktu_kirim: null,
+      skor: null,
+      status: 'ongoing',
+      pelanggaran: false,
+      jumlah_keluar: 0,
+      created_at: now,
+      updated_at: now,
+    });
 
-    const attemptId = result.insertId;
-    const questionsWithOptions = await loadAttemptQuestions(id_kuis);
+    const questionsWithOptions = await loadAttemptQuestions(quizId);
 
     res.status(201).json({
       success: true,
@@ -244,15 +257,15 @@ export async function startQuizAttempt(req, res) {
         batas_keluar: normalizedBatasKeluar,
         jumlah_keluar: 0,
         resumed: false,
-        questions: questionsWithOptions
-      }
+        questions: questionsWithOptions,
+      },
     });
   } catch (error) {
     console.error('Start quiz attempt error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat memulai kuis',
-      data: null
+      data: null,
     });
   }
 }
@@ -260,20 +273,19 @@ export async function startQuizAttempt(req, res) {
 // Get current attempt
 export async function getCurrentAttempt(req, res) {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
+    const attemptId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
 
-    // Get attempt
-    const attempt = await queryOne(
-      'SELECT id_percobaan, id_kuis, waktu_mulai, waktu_batas, waktu_kirim, status, skor, jumlah_keluar FROM quiz_attempts WHERE id_percobaan = ? AND id_user = ?',
-      [id, userId]
-    );
+    const attempt = await col('quiz_attempts').findOne({
+      id_percobaan: attemptId,
+      id_user: userId,
+    });
 
     if (!attempt) {
       return res.status(404).json({
         success: false,
         message: 'Percobaan tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
@@ -281,37 +293,32 @@ export async function getCurrentAttempt(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Percobaan sudah selesai',
-        data: null
+        data: null,
       });
     }
 
     const now = new Date();
     const deadline = new Date(attempt.waktu_batas);
     if (now >= deadline) {
-      await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ? WHERE id_percobaan = ?',
-        ['submitted', deadline, id]
+      await col('quiz_attempts').updateOne(
+        { id_percobaan: attemptId },
+        { $set: { status: 'submitted', waktu_kirim: deadline, updated_at: now } }
       );
-      await gradeQuiz(id);
-      notifyQuizCompleted(id).catch(() => { });
+      await gradeQuiz(attemptId);
+      notifyQuizCompleted(attemptId).catch(() => {});
       return res.status(400).json({
         success: false,
         message: 'Waktu pengerjaan telah habis dan kuis otomatis dikirim',
-        data: { expired: true, id_percobaan: attempt.id_percobaan }
+        data: { expired: true, id_percobaan: attempt.id_percobaan },
       });
     }
 
-    // Get quiz
-    const quiz = await queryOne(
-      'SELECT id_kuis, durasi_menit, acak_soal, acak_opsi, batas_keluar FROM quizzes WHERE id_kuis = ?',
-      [attempt.id_kuis]
-    );
-
-    const questionsWithData = await loadAttemptQuestions(attempt.id_kuis, id);
+    const quiz = await col('quizzes').findOne({ id_kuis: attempt.id_kuis });
+    const questionsWithData = await loadAttemptQuestions(attempt.id_kuis, attemptId);
     const remainingSeconds = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000));
 
     const normalizedBatasKeluar =
-      quiz.batas_keluar === null || quiz.batas_keluar === undefined
+      quiz?.batas_keluar === null || quiz?.batas_keluar === undefined
         ? null
         : Number(quiz.batas_keluar);
 
@@ -324,21 +331,21 @@ export async function getCurrentAttempt(req, res) {
         waktu_mulai: attempt.waktu_mulai,
         waktu_batas: attempt.waktu_batas,
         remaining_seconds: remainingSeconds,
-        durasi_menit: quiz.durasi_menit,
-        acak_soal: quiz.acak_soal,
-        acak_opsi: quiz.acak_opsi,
+        durasi_menit: quiz?.durasi_menit,
+        acak_soal: quiz?.acak_soal,
+        acak_opsi: quiz?.acak_opsi,
         batas_keluar: normalizedBatasKeluar,
         jumlah_keluar: Number(attempt.jumlah_keluar || 0),
         status: attempt.status,
-        questions: questionsWithData
-      }
+        questions: questionsWithData,
+      },
     });
   } catch (error) {
     console.error('Get current attempt error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil data percobaan',
-      data: null
+      data: null,
     });
   }
 }
@@ -346,21 +353,21 @@ export async function getCurrentAttempt(req, res) {
 // Auto-save answer
 export async function saveAnswer(req, res) {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
-    const { id_soal, jawaban } = req.body;
+    const attemptId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
+    const questionId = Number(req.body.id_soal);
+    const { jawaban } = req.body;
 
-    // Check attempt ownership and status
-    const attempt = await queryOne(
-      'SELECT id_percobaan, status FROM quiz_attempts WHERE id_percobaan = ? AND id_user = ?',
-      [id, userId]
+    const attempt = await col('quiz_attempts').findOne(
+      { id_percobaan: attemptId, id_user: userId },
+      { projection: { id_percobaan: 1, status: 1 } }
     );
 
     if (!attempt) {
       return res.status(404).json({
         success: false,
         message: 'Percobaan tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
@@ -368,41 +375,48 @@ export async function saveAnswer(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Percobaan sudah selesai',
-        data: null
+        data: null,
       });
     }
 
-    // Check if answer already exists
-    const existingAnswer = await queryOne(
-      'SELECT id_jawaban FROM quiz_answers WHERE id_percobaan = ? AND id_soal = ?',
-      [id, id_soal]
+    const existingAnswer = await col('quiz_answers').findOne(
+      { id_percobaan: attemptId, id_soal: questionId },
+      { projection: { id_jawaban: 1 } }
     );
 
+    const now = new Date();
+    const answerStr = jawaban === null || jawaban === undefined ? '' : String(jawaban);
+
     if (existingAnswer) {
-      // Update existing answer
-      await query(
-        'UPDATE quiz_answers SET jawaban = ? WHERE id_percobaan = ? AND id_soal = ?',
-        [jawaban, id, id_soal]
+      await col('quiz_answers').updateOne(
+        { id_percobaan: attemptId, id_soal: questionId },
+        { $set: { jawaban: answerStr, updated_at: now } }
       );
     } else {
-      // Insert new answer
-      await query(
-        'INSERT INTO quiz_answers (id_percobaan, id_soal, jawaban) VALUES (?, ?, ?)',
-        [id, id_soal, jawaban]
-      );
+      const id_jawaban = await getNextSequence('quiz_answers');
+      await col('quiz_answers').insertOne({
+        id_jawaban,
+        id_percobaan: attemptId,
+        id_soal: questionId,
+        jawaban: answerStr,
+        is_benar: null,
+        poin: null,
+        created_at: now,
+        updated_at: now,
+      });
     }
 
     res.json({
       success: true,
       message: 'Jawaban berhasil disimpan',
-      data: null
+      data: null,
     });
   } catch (error) {
     console.error('Save answer error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat menyimpan jawaban',
-      data: null
+      data: null,
     });
   }
 }
@@ -410,21 +424,20 @@ export async function saveAnswer(req, res) {
 // Submit quiz
 export async function submitQuiz(req, res) {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
-    const { pelanggaran } = req.body; // Get violation flag from request
+    const attemptId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
+    const { pelanggaran } = req.body;
 
-    // Get attempt
-    const attempt = await queryOne(
-      'SELECT id_percobaan, id_kuis, waktu_mulai, waktu_batas, status FROM quiz_attempts WHERE id_percobaan = ? AND id_user = ?',
-      [id, userId]
-    );
+    const attempt = await col('quiz_attempts').findOne({
+      id_percobaan: attemptId,
+      id_user: userId,
+    });
 
     if (!attempt) {
       return res.status(404).json({
         success: false,
         message: 'Percobaan tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
@@ -432,57 +445,53 @@ export async function submitQuiz(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Percobaan sudah selesai',
-        data: null
+        data: null,
       });
     }
 
-    // Check if time is up
     const now = new Date();
-    if (now > new Date(attempt.waktu_batas)) {
-      // Auto-submit due to timeout
-      await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ?, pelanggaran = ? WHERE id_percobaan = ?',
-        ['submitted', now, pelanggaran ? true : false, id]
+    const hasViolation = Boolean(pelanggaran);
+
+    await col('quiz_attempts').updateOne(
+      { id_percobaan: attemptId },
+      {
+        $set: {
+          status: 'submitted',
+          waktu_kirim: now,
+          pelanggaran: hasViolation,
+          updated_at: now,
+        },
+      }
+    );
+
+    if (hasViolation) {
+      await col('quiz_attempts').updateOne(
+        { id_percobaan: attemptId },
+        { $set: { skor: 0, status: 'graded', updated_at: new Date() } }
+      );
+      await col('quiz_answers').updateMany(
+        { id_percobaan: attemptId },
+        { $set: { is_benar: false, poin: 0, updated_at: new Date() } }
       );
     } else {
-      // Manual submit
-      await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = ?, pelanggaran = ? WHERE id_percobaan = ?',
-        ['submitted', now, pelanggaran ? true : false, id]
-      );
+      await gradeQuiz(attemptId);
     }
 
-    // Grade the quiz (if violation, force score to 0)
-    if (pelanggaran) {
-      await query(
-        'UPDATE quiz_attempts SET skor = 0, status = ? WHERE id_percobaan = ?',
-        ['graded', id]
-      );
-      await query(
-        'UPDATE quiz_answers SET is_benar = false, poin = 0 WHERE id_percobaan = ?',
-        [id]
-      );
-    } else {
-      await gradeQuiz(id);
-    }
+    notifyQuizCompleted(attemptId).catch(() => {});
 
-    // Notify class teacher that student submitted quiz
-    notifyQuizCompleted(id).catch(() => { });
-
-    // Get results
-    const result = await getQuizResult(id);
+    const result = await getQuizResult(attemptId);
 
     res.json({
       success: true,
-      message: pelanggaran ? 'Kuis disubmit dengan pelanggaran' : 'Kuis berhasil disubmit',
-      data: result
+      message: hasViolation ? 'Kuis disubmit dengan pelanggaran' : 'Kuis berhasil disubmit',
+      data: result,
     });
   } catch (error) {
     console.error('Submit quiz error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengirim kuis',
-      data: null
+      data: null,
     });
   }
 }
@@ -490,13 +499,42 @@ export async function submitQuiz(req, res) {
 // Grade quiz helper (defers final score & grading status if quiz has essay questions)
 async function gradeQuiz(attemptId) {
   try {
-    const questions = await query(
-      `SELECT qq.id_soal, qq.bobot, q.jenis_soal, q.kunci_jawaban
-       FROM quiz_questions qq
-       JOIN questions q ON q.id_soal = qq.id_soal
-       WHERE qq.id_kuis = (SELECT id_kuis FROM quiz_attempts WHERE id_percobaan = ?)`,
-      [attemptId]
+    const aid = Number(attemptId);
+    const attempt = await col('quiz_attempts').findOne(
+      { id_percobaan: aid },
+      { projection: { id_kuis: 1 } }
     );
+    if (!attempt) return;
+
+    const qqList = await col('quiz_questions').find({ id_kuis: attempt.id_kuis }).toArray();
+    const questionIds = qqList.map((qq) => qq.id_soal);
+
+    const [questionDocs, optionDocs, answerDocs] = await Promise.all([
+      questionIds.length ? col('questions').find({ id_soal: { $in: questionIds } }).toArray() : [],
+      questionIds.length ? col('question_options').find({ id_soal: { $in: questionIds } }).toArray() : [],
+      col('quiz_answers').find({ id_percobaan: aid }).toArray(),
+    ]);
+
+    const qMap = new Map(questionDocs.map((q) => [q.id_soal, q]));
+    const optMap = new Map();
+    for (const opt of optionDocs) {
+      if (!optMap.has(opt.id_soal)) optMap.set(opt.id_soal, []);
+      optMap.get(opt.id_soal).push(opt);
+    }
+    const ansMap = new Map(answerDocs.map((a) => [a.id_soal, a]));
+
+    const questions = qqList
+      .map((qq) => {
+        const q = qMap.get(qq.id_soal);
+        if (!q) return null;
+        return {
+          id_soal: qq.id_soal,
+          bobot: qq.bobot,
+          jenis_soal: q.jenis_soal,
+          kunci_jawaban: q.kunci_jawaban,
+        };
+      })
+      .filter(Boolean);
 
     const hasEssay = questions.some(
       (q) => q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat'
@@ -504,72 +542,57 @@ async function gradeQuiz(attemptId) {
 
     let totalScore = 0;
     let totalWeight = 0;
+    const now = new Date();
 
     for (const question of questions) {
       const baseWeight = parseFloat(question.bobot) || 1;
       totalWeight += baseWeight;
 
-      const studentAnswer = await queryOne(
-        'SELECT id_jawaban, jawaban FROM quiz_answers WHERE id_percobaan = ? AND id_soal = ?',
-        [attemptId, question.id_soal]
-      );
-
+      const studentAnswer = ansMap.get(question.id_soal);
       const isEssayQuestion =
         question.jenis_soal === 'essai' || question.jenis_soal === 'isian_singkat';
 
       if (isEssayQuestion) {
-        // Essay must be reviewed and graded manually by teacher
         if (studentAnswer) {
-          await query(
-            'UPDATE quiz_answers SET is_benar = NULL, poin = 0 WHERE id_jawaban = ?',
-            [studentAnswer.id_jawaban]
+          await col('quiz_answers').updateOne(
+            { id_jawaban: studentAnswer.id_jawaban },
+            { $set: { is_benar: null, poin: 0, updated_at: now } }
           );
         }
         continue;
       }
 
-      let isCorrect = false;
-      let poin = 0;
-
       if (studentAnswer) {
-        const options = await query(
-          'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ?',
-          [question.id_soal]
-        );
-
-        isCorrect = gradeAnswer(
+        const options = optMap.get(question.id_soal) || [];
+        const isCorrect = gradeAnswer(
           studentAnswer.jawaban,
           question.kunci_jawaban,
           question.jenis_soal,
-          options || []
+          options
         );
+        const poin = isCorrect ? baseWeight : 0;
+        if (isCorrect) totalScore += poin;
 
-        if (isCorrect) {
-          poin = baseWeight;
-          totalScore += poin;
-        }
-
-        await query(
-          'UPDATE quiz_answers SET is_benar = ?, poin = ? WHERE id_jawaban = ?',
-          [isCorrect, poin, studentAnswer.id_jawaban]
+        await col('quiz_answers').updateOne(
+          { id_jawaban: studentAnswer.id_jawaban },
+          { $set: { is_benar: isCorrect, poin, updated_at: now } }
         );
       }
     }
 
     if (hasEssay) {
-      // Hold score until teacher reviews essay answers
-      await query(
-        'UPDATE quiz_attempts SET skor = NULL, status = ? WHERE id_percobaan = ?',
-        ['submitted', attemptId]
+      await col('quiz_attempts').updateOne(
+        { id_percobaan: aid },
+        { $set: { skor: null, status: 'submitted', updated_at: now } }
       );
       return;
     }
 
     const finalScore = totalWeight > 0 ? Math.round((totalScore / totalWeight) * 100) : 0;
 
-    await query(
-      'UPDATE quiz_attempts SET skor = ?, status = ? WHERE id_percobaan = ?',
-      [finalScore, 'graded', attemptId]
+    await col('quiz_attempts').updateOne(
+      { id_percobaan: aid },
+      { $set: { skor: finalScore, status: 'graded', updated_at: now } }
     );
   } catch (error) {
     console.error('Grade quiz error:', error);
@@ -587,76 +610,56 @@ function gradeAnswer(studentAnswer, correctAnswer, questionType, options = []) {
   const sAnsLower = sAns.toLowerCase();
   const cAnsLower = cAns.toLowerCase();
 
-  // Try direct string match first
   if (sAnsLower === cAnsLower) return true;
 
-  // Handle pilihan_ganda_multiple (JSON array format)
   if (questionType === 'pilihan_ganda_multiple') {
     try {
       const studentAnswers = Array.isArray(JSON.parse(sAns))
-        ? JSON.parse(sAns).map(a => String(a).trim().toUpperCase())
+        ? JSON.parse(sAns).map((a) => String(a).trim().toUpperCase())
         : [sAns.toUpperCase()];
 
       const correctAnswers = Array.isArray(JSON.parse(cAns))
-        ? JSON.parse(cAns).map(a => String(a).trim().toUpperCase())
+        ? JSON.parse(cAns).map((a) => String(a).trim().toUpperCase())
         : [cAns.toUpperCase()];
 
-      // ALL student answers must be in correct answers (AND logic)
-      return studentAnswers.every(ans => correctAnswers.includes(ans)) && studentAnswers.length > 0;
-    } catch (e) {
-      // If JSON parsing fails, treat as single answer
+      return studentAnswers.every((ans) => correctAnswers.includes(ans)) && studentAnswers.length > 0;
+    } catch {
       return sAnsLower === cAnsLower;
     }
   }
 
-  // Handle essai (keyword matching for auto-grading)
   if (questionType === 'essai') {
-    // Extract keywords from correct answer
-    const keywords = cAnsLower.split(',')
-      .map(k => k.trim())
-      .filter(k => k.length > 2);
+    const keywords = cAnsLower
+      .split(',')
+      .map((k) => k.trim())
+      .filter((k) => k.length > 2);
 
     if (keywords.length === 0) return false;
 
-    // Check if student answer contains any keyword
-    const matchedKeywords = keywords.filter(keyword =>
-      sAnsLower.includes(keyword)
-    );
-
-    // Need at least 50% of keywords to match for auto-pass
-    return matchedKeywords.length >= (keywords.length / 2);
+    const matchedKeywords = keywords.filter((keyword) => sAnsLower.includes(keyword));
+    return matchedKeywords.length >= keywords.length / 2;
   }
 
-  // Handle benar_salah - special case with auto-generated options
   if (questionType === 'benar_salah') {
-    // If no options in DB, generate default options
     let benarSalahOptions = options;
     if (!options || options.length === 0) {
       benarSalahOptions = [
         { label_opsi: 'A', teks_opsi: 'Benar' },
-        { label_opsi: 'B', teks_opsi: 'Salah' }
+        { label_opsi: 'B', teks_opsi: 'Salah' },
       ];
     }
 
-    // Student answer could be: "A", "B", "Benar", or "Salah"
-    // Correct answer is: "Benar" or "Salah"
-
-    // Case 1: Student answered with label (A/B)
-    const optByLabel = benarSalahOptions.find(o =>
-      String(o.label_opsi).trim().toLowerCase() === sAnsLower
+    const optByLabel = benarSalahOptions.find(
+      (o) => String(o.label_opsi).trim().toLowerCase() === sAnsLower
     );
     if (optByLabel && String(optByLabel.teks_opsi).trim().toLowerCase() === cAnsLower) {
       return true;
     }
 
-    // Case 2: Student answered with text (Benar/Salah) - direct match
-    if (sAnsLower === cAnsLower) {
-      return true;
-    }
+    if (sAnsLower === cAnsLower) return true;
 
-    // Case 3: Correct answer is label (A/B), student answered text
-    const optByCorrectLabel = benarSalahOptions.find(o =>
-      String(o.label_opsi).trim().toLowerCase() === cAnsLower
+    const optByCorrectLabel = benarSalahOptions.find(
+      (o) => String(o.label_opsi).trim().toLowerCase() === cAnsLower
     );
     if (optByCorrectLabel && String(optByCorrectLabel.teks_opsi).trim().toLowerCase() === sAnsLower) {
       return true;
@@ -665,18 +668,14 @@ function gradeAnswer(studentAnswer, correctAnswer, questionType, options = []) {
     return false;
   }
 
-  // Handle pilihan_ganda with options
   if (options && options.length > 0 && questionType === 'pilihan_ganda') {
-    // Student answered with label (A/B/C/D)
     const optByStudentLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === sAnsLower);
     if (optByStudentLabel && String(optByStudentLabel.teks_opsi).trim().toLowerCase() === cAnsLower) return true;
 
-    // Correct answer is label, student answered with text
     const optByCorrectLabel = options.find((o) => String(o.label_opsi).trim().toLowerCase() === cAnsLower);
     if (optByCorrectLabel && String(optByCorrectLabel.teks_opsi).trim().toLowerCase() === sAnsLower) return true;
   }
 
-  // Handle isian_singkat
   if (questionType === 'isian_singkat') {
     return compareAnswers(studentAnswer, correctAnswer);
   }
@@ -686,104 +685,120 @@ function gradeAnswer(studentAnswer, correctAnswer, questionType, options = []) {
 
 // Get quiz results helper
 async function getQuizResult(attemptId) {
-  const attempt = await queryOne(
-    'SELECT id_percobaan, id_kuis, id_user, waktu_mulai, waktu_kirim, skor, status FROM quiz_attempts WHERE id_percobaan = ?',
-    [attemptId]
-  );
-
+  const aid = Number(attemptId);
+  const attempt = await col('quiz_attempts').findOne({ id_percobaan: aid });
   if (!attempt) return null;
 
-  // Get quiz info
-  const quiz = await queryOne(
-    'SELECT id_kuis, judul, durasi_menit, tampilkan_jawaban, tampilkan_pembahasan FROM quizzes WHERE id_kuis = ?',
-    [attempt.id_kuis]
-  );
+  const [quiz, answerDocs] = await Promise.all([
+    col('quizzes').findOne({ id_kuis: attempt.id_kuis }),
+    col('quiz_answers').find({ id_percobaan: aid }).toArray(),
+  ]);
 
-  // Get all answers with questions
-  const answers = await query(
-    `SELECT qa.id_jawaban, qa.id_soal, qa.jawaban, qa.is_benar, qa.poin, q.pertanyaan, q.jenis_soal, q.kunci_jawaban, q.pembahasan
-     FROM quiz_answers qa
-     JOIN questions q ON qa.id_soal = q.id_soal
-     WHERE qa.id_percobaan = ?`,
-    [attemptId]
-  );
+  const questionIds = answerDocs.map((a) => a.id_soal);
+  const [questionDocs, optionDocs] =
+    questionIds.length === 0
+      ? [[], []]
+      : await Promise.all([
+          col('questions').find({ id_soal: { $in: questionIds } }).toArray(),
+          col('question_options')
+            .find(
+              { id_soal: { $in: questionIds } },
+              { projection: { _id: 0, id_soal: 1, id_opsi: 1, label_opsi: 1, teks_opsi: 1, urutan: 1 } }
+            )
+            .sort({ urutan: 1 })
+            .toArray(),
+        ]);
 
-  // Get options for multiple choice & true/false
-  const answersWithOptions = await Promise.all(
-    answers.map(async (a) => {
-      if (
-        a.jenis_soal === 'pilihan_ganda' ||
-        a.jenis_soal === 'pilihan_ganda_multiple' ||
-        a.jenis_soal === 'benar_salah'
-      ) {
-        let options = await query(
-          'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
-          [a.id_soal]
-        );
-        if ((!options || options.length === 0) && a.jenis_soal === 'benar_salah') {
-          options = [
-            { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
-            { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 }
-          ];
-        }
-        return { ...a, options };
-      }
-      return { ...a, options: [] };
-    })
-  );
+  const qMap = new Map(questionDocs.map((q) => [q.id_soal, q]));
+  const optMap = new Map();
+  for (const opt of optionDocs) {
+    if (!optMap.has(opt.id_soal)) optMap.set(opt.id_soal, []);
+    optMap.get(opt.id_soal).push({
+      id_opsi: opt.id_opsi,
+      label_opsi: opt.label_opsi,
+      teks_opsi: opt.teks_opsi,
+    });
+  }
 
   const awaitingGrading = attempt.status === 'submitted';
 
-  // Hide correct answers/scores/explanations while waiting for teacher grading (or if disallowed)
-  let answersForStudent = answersWithOptions.map((a) => {
-    const copy = { ...a };
-    if (awaitingGrading || !quiz.tampilkan_pembahasan) {
-      delete copy.pembahasan;
-    }
-    if (awaitingGrading || !quiz.tampilkan_jawaban) {
-      delete copy.kunci_jawaban;
-    }
-    if (awaitingGrading) {
-      delete copy.is_benar;
-      delete copy.poin;
-    }
-    return copy;
-  });
+  const answersWithOptions = answerDocs
+    .map((a) => {
+      const q = qMap.get(a.id_soal);
+      if (!q) return null;
 
-  const totalCorrect = awaitingGrading ? null : answers.filter((a) => a.is_benar).length;
+      let options = [];
+      if (
+        q.jenis_soal === 'pilihan_ganda' ||
+        q.jenis_soal === 'pilihan_ganda_multiple' ||
+        q.jenis_soal === 'benar_salah'
+      ) {
+        options = optMap.get(a.id_soal) || [];
+        if (options.length === 0 && q.jenis_soal === 'benar_salah') {
+          options = [
+            { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
+            { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 },
+          ];
+        }
+      }
+
+      const item = {
+        id_jawaban: a.id_jawaban,
+        id_soal: a.id_soal,
+        jawaban: a.jawaban,
+        is_benar: a.is_benar,
+        poin: a.poin,
+        pertanyaan: q.pertanyaan,
+        jenis_soal: q.jenis_soal,
+        kunci_jawaban: q.kunci_jawaban,
+        pembahasan: q.pembahasan,
+        options,
+      };
+
+      if (awaitingGrading || !quiz?.tampilkan_pembahasan) delete item.pembahasan;
+      if (awaitingGrading || !quiz?.tampilkan_jawaban) delete item.kunci_jawaban;
+      if (awaitingGrading) {
+        delete item.is_benar;
+        delete item.poin;
+      }
+
+      return item;
+    })
+    .filter(Boolean);
+
+  const totalCorrect = awaitingGrading ? null : answerDocs.filter((a) => a.is_benar).length;
 
   return {
     id_percobaan: attempt.id_percobaan,
     id_kuis: attempt.id_kuis,
-    judul_kuis: quiz.judul,
+    judul_kuis: quiz?.judul,
     status: attempt.status,
     awaiting_grading: awaitingGrading,
     waktu_mulai: attempt.waktu_mulai,
     waktu_kirim: attempt.waktu_kirim,
     skor: awaitingGrading ? null : attempt.skor,
-    total_questions: answers.length,
+    total_questions: answersWithOptions.length,
     total_correct: totalCorrect,
-    answers: answersForStudent
+    answers: answersWithOptions,
   };
 }
 
 // Get results
 export async function getResults(req, res) {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
+    const attemptId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
 
-    // Get attempt
-    const attempt = await queryOne(
-      'SELECT id_percobaan, status FROM quiz_attempts WHERE id_percobaan = ? AND id_user = ?',
-      [id, userId]
+    const attempt = await col('quiz_attempts').findOne(
+      { id_percobaan: attemptId, id_user: userId },
+      { projection: { id_percobaan: 1, status: 1 } }
     );
 
     if (!attempt) {
       return res.status(404).json({
         success: false,
         message: 'Hasil tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
@@ -791,23 +806,23 @@ export async function getResults(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Kuis belum diselesaikan',
-        data: null
+        data: null,
       });
     }
 
-    const result = await getQuizResult(id);
+    const result = await getQuizResult(attemptId);
 
     res.json({
       success: true,
       message: 'Hasil kuis berhasil diambil',
-      data: result
+      data: result,
     });
   } catch (error) {
     console.error('Get results error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil hasil',
-      data: null
+      data: null,
     });
   }
 }
@@ -815,28 +830,38 @@ export async function getResults(req, res) {
 // Get user's quiz attempts (for history)
 export async function getUserAttempts(req, res) {
   try {
-    const { quizId } = req.params;
-    const userId = req.user.id_user;
+    const quizId = Number(req.params.quizId);
+    const userId = Number(req.user.id_user);
 
-    const attempts = await query(
-      `SELECT id_percobaan, id_kuis, waktu_mulai, waktu_kirim, skor, status
-       FROM quiz_attempts
-       WHERE id_kuis = ? AND id_user = ?
-       ORDER BY waktu_mulai DESC`,
-      [quizId, userId]
-    );
+    const attempts = await col('quiz_attempts')
+      .find(
+        { id_kuis: quizId, id_user: userId },
+        {
+          projection: {
+            _id: 0,
+            id_percobaan: 1,
+            id_kuis: 1,
+            waktu_mulai: 1,
+            waktu_kirim: 1,
+            skor: 1,
+            status: 1,
+          },
+        }
+      )
+      .sort({ waktu_mulai: -1 })
+      .toArray();
 
     res.json({
       success: true,
       message: 'Riwayat percobaan berhasil diambil',
-      data: attempts
+      data: attempts,
     });
   } catch (error) {
     console.error('Get user attempts error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil riwayat',
-      data: null
+      data: null,
     });
   }
 }
@@ -844,21 +869,31 @@ export async function getUserAttempts(req, res) {
 // Record exit / tab-switch on an ongoing attempt and auto-fail (score 0) if limit exceeded
 export async function recordQuizExit(req, res) {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
+    const attemptId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
 
-    const attempt = await queryOne(
-      'SELECT qa.id_percobaan, qa.id_kuis, qa.status, qa.jumlah_keluar, q.batas_keluar FROM quiz_attempts qa JOIN quizzes q ON qa.id_kuis = q.id_kuis WHERE qa.id_percobaan = ? AND qa.id_user = ?',
-      [id, userId]
-    );
+    const attempt = await col('quiz_attempts').findOne({
+      id_percobaan: attemptId,
+      id_user: userId,
+    });
 
     if (!attempt) {
       return res.status(404).json({
         success: false,
         message: 'Percobaan tidak ditemukan',
-        data: null
+        data: null,
       });
     }
+
+    const quiz = await col('quizzes').findOne(
+      { id_kuis: attempt.id_kuis },
+      { projection: { batas_keluar: 1 } }
+    );
+
+    const batasKeluar =
+      quiz?.batas_keluar === null || quiz?.batas_keluar === undefined
+        ? null
+        : Number(quiz.batas_keluar);
 
     if (attempt.status !== 'ongoing') {
       return res.json({
@@ -868,42 +903,39 @@ export async function recordQuizExit(req, res) {
           exceeded: false,
           already_finished: true,
           jumlah_keluar: Number(attempt.jumlah_keluar || 0),
-          batas_keluar:
-            attempt.batas_keluar === null || attempt.batas_keluar === undefined
-              ? null
-              : Number(attempt.batas_keluar)
-        }
+          batas_keluar: batasKeluar,
+        },
       });
     }
 
-    await query(
-      'UPDATE quiz_attempts SET jumlah_keluar = COALESCE(jumlah_keluar, 0) + 1 WHERE id_percobaan = ?',
-      [id]
-    );
-
-    const updated = await queryOne(
-      'SELECT jumlah_keluar FROM quiz_attempts WHERE id_percobaan = ?',
-      [id]
+    const updated = await col('quiz_attempts').findOneAndUpdate(
+      { id_percobaan: attemptId },
+      { $inc: { jumlah_keluar: 1 }, $set: { updated_at: new Date() } },
+      { returnDocument: 'after' }
     );
 
     const newCount = Number(updated?.jumlah_keluar || 0);
-    const batasKeluar =
-      attempt.batas_keluar === null || attempt.batas_keluar === undefined
-        ? null
-        : Number(attempt.batas_keluar);
-
     const exceeded = batasKeluar !== null && newCount > batasKeluar;
 
     if (exceeded) {
-      await query(
-        'UPDATE quiz_attempts SET status = ?, waktu_kirim = NOW(), skor = 0, pelanggaran = true WHERE id_percobaan = ?',
-        ['graded', id]
+      const now = new Date();
+      await col('quiz_attempts').updateOne(
+        { id_percobaan: attemptId },
+        {
+          $set: {
+            status: 'graded',
+            waktu_kirim: now,
+            skor: 0,
+            pelanggaran: true,
+            updated_at: now,
+          },
+        }
       );
-      await query(
-        'UPDATE quiz_answers SET is_benar = false, poin = 0 WHERE id_percobaan = ?',
-        [id]
+      await col('quiz_answers').updateMany(
+        { id_percobaan: attemptId },
+        { $set: { is_benar: false, poin: 0, updated_at: now } }
       );
-      notifyQuizCompleted(id).catch(() => {});
+      notifyQuizCompleted(attemptId).catch(() => {});
     }
 
     res.json({
@@ -915,15 +947,15 @@ export async function recordQuizExit(req, res) {
         exceeded,
         jumlah_keluar: newCount,
         batas_keluar: batasKeluar,
-        ...(exceeded ? { skor: 0, status: 'graded' } : {})
-      }
+        ...(exceeded ? { skor: 0, status: 'graded' } : {}),
+      },
     });
   } catch (error) {
     console.error('Record quiz exit error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mencatat keluar kuis',
-      data: null
+      data: null,
     });
   }
 }

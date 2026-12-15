@@ -1,24 +1,23 @@
-import { query, queryOne } from '../database/connection.js';
+import { col, getNextSequence } from '../database/connection.js';
 
 // Get all categories
 export async function getAllCategories(req, res) {
   try {
     const { page = 1, limit = 10 } = req.query;
 
-    // Get total count
-    const countResult = await queryOne(
-      'SELECT COUNT(*) as total FROM categories'
-    );
-
     const pageNum = Math.max(1, parseInt(page));
     const limitNum = Math.min(100, parseInt(limit) || 10);
     const offset = (pageNum - 1) * limitNum;
 
-    // Get categories
-    const categories = await query(
-      'SELECT id_kategori, nama_kategori, deskripsi, created_at FROM categories LIMIT ? OFFSET ?',
-      [limitNum, offset]
-    );
+    const [total, categories] = await Promise.all([
+      col('categories').countDocuments(),
+      col('categories')
+        .find({}, { projection: { _id: 0, id_kategori: 1, nama_kategori: 1, deskripsi: 1, created_at: 1 } })
+        .sort({ id_kategori: 1 })
+        .skip(offset)
+        .limit(limitNum)
+        .toArray(),
+    ]);
 
     res.json({
       success: true,
@@ -28,17 +27,17 @@ export async function getAllCategories(req, res) {
         pagination: {
           current_page: pageNum,
           per_page: limitNum,
-          total: countResult.total,
-          total_pages: Math.ceil(countResult.total / limitNum)
-        }
-      }
+          total,
+          total_pages: Math.ceil(total / limitNum),
+        },
+      },
     });
   } catch (error) {
     console.error('Get all categories error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil daftar kategori',
-      data: null
+      data: null,
     });
   }
 }
@@ -46,32 +45,32 @@ export async function getAllCategories(req, res) {
 // Get category by ID
 export async function getCategoryById(req, res) {
   try {
-    const { id } = req.params;
+    const categoryId = Number(req.params.id);
 
-    const category = await queryOne(
-      'SELECT id_kategori, nama_kategori, deskripsi, created_at FROM categories WHERE id_kategori = ?',
-      [id]
+    const category = await col('categories').findOne(
+      { id_kategori: categoryId },
+      { projection: { _id: 0, id_kategori: 1, nama_kategori: 1, deskripsi: 1, created_at: 1 } }
     );
 
     if (!category) {
       return res.status(404).json({
         success: false,
         message: 'Kategori tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
     res.json({
       success: true,
       message: 'Kategori berhasil diambil',
-      data: category
+      data: category,
     });
   } catch (error) {
     console.error('Get category by ID error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil kategori',
-      data: null
+      data: null,
     });
   }
 }
@@ -81,41 +80,43 @@ export async function createCategory(req, res) {
   try {
     const { nama_kategori, deskripsi } = req.body;
 
-    // Check if category already exists
-    const existingCategory = await queryOne(
-      'SELECT id_kategori FROM categories WHERE nama_kategori = ?',
-      [nama_kategori]
+    const existingCategory = await col('categories').findOne(
+      { nama_kategori },
+      { projection: { id_kategori: 1 } }
     );
 
     if (existingCategory) {
       return res.status(409).json({
         success: false,
         message: 'Kategori sudah ada',
-        data: null
+        data: null,
       });
     }
 
-    // Insert category
-    const result = await query(
-      'INSERT INTO categories (nama_kategori, deskripsi) VALUES (?, ?)',
-      [nama_kategori, deskripsi || null]
-    );
+    const id_kategori = await getNextSequence('categories');
+
+    await col('categories').insertOne({
+      id_kategori,
+      nama_kategori,
+      deskripsi: deskripsi || null,
+      created_at: new Date(),
+    });
 
     res.status(201).json({
       success: true,
       message: 'Kategori berhasil dibuat',
       data: {
-        id_kategori: result.insertId,
+        id_kategori,
         nama_kategori,
-        deskripsi: deskripsi || null
-      }
+        deskripsi: deskripsi || null,
+      },
     });
   } catch (error) {
     console.error('Create category error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat membuat kategori',
-      data: null
+      data: null,
     });
   }
 }
@@ -123,84 +124,70 @@ export async function createCategory(req, res) {
 // Update category (admin only)
 export async function updateCategory(req, res) {
   try {
-    const { id } = req.params;
+    const categoryId = Number(req.params.id);
     const { nama_kategori, deskripsi } = req.body;
 
-    // Check if category exists
-    const category = await queryOne(
-      'SELECT id_kategori FROM categories WHERE id_kategori = ?',
-      [id]
+    const category = await col('categories').findOne(
+      { id_kategori: categoryId },
+      { projection: { id_kategori: 1 } }
     );
 
     if (!category) {
       return res.status(404).json({
         success: false,
         message: 'Kategori tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
-    // Check if new name already exists
     if (nama_kategori) {
-      const existingCategory = await queryOne(
-        'SELECT id_kategori FROM categories WHERE nama_kategori = ? AND id_kategori != ?',
-        [nama_kategori, id]
+      const existingCategory = await col('categories').findOne(
+        { nama_kategori, id_kategori: { $ne: categoryId } },
+        { projection: { id_kategori: 1 } }
       );
 
       if (existingCategory) {
         return res.status(409).json({
           success: false,
           message: 'Nama kategori sudah digunakan',
-          data: null
+          data: null,
         });
       }
     }
 
-    // Update category
-    const updates = [];
-    const values = [];
+    const updateFields = {};
+    if (nama_kategori) updateFields.nama_kategori = nama_kategori;
+    if (deskripsi !== undefined) updateFields.deskripsi = deskripsi || null;
 
-    if (nama_kategori) {
-      updates.push('nama_kategori = ?');
-      values.push(nama_kategori);
-    }
-    if (deskripsi !== undefined) {
-      updates.push('deskripsi = ?');
-      values.push(deskripsi || null);
-    }
-
-    if (updates.length === 0) {
+    if (Object.keys(updateFields).length === 0) {
       return res.status(400).json({
         success: false,
         message: 'Tidak ada data yang diupdate',
-        data: null
+        data: null,
       });
     }
 
-    values.push(id);
-
-    await query(
-      `UPDATE categories SET ${updates.join(', ')} WHERE id_kategori = ?`,
-      values
+    await col('categories').updateOne(
+      { id_kategori: categoryId },
+      { $set: updateFields }
     );
 
-    // Get updated category
-    const updatedCategory = await queryOne(
-      'SELECT id_kategori, nama_kategori, deskripsi FROM categories WHERE id_kategori = ?',
-      [id]
+    const updatedCategory = await col('categories').findOne(
+      { id_kategori: categoryId },
+      { projection: { _id: 0, id_kategori: 1, nama_kategori: 1, deskripsi: 1 } }
     );
 
     res.json({
       success: true,
       message: 'Kategori berhasil diupdate',
-      data: updatedCategory
+      data: updatedCategory,
     });
   } catch (error) {
     console.error('Update category error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengupdate kategori',
-      data: null
+      data: null,
     });
   }
 }
@@ -208,39 +195,40 @@ export async function updateCategory(req, res) {
 // Delete category (admin only)
 export async function deleteCategory(req, res) {
   try {
-    const { id } = req.params;
+    const categoryId = Number(req.params.id);
 
-    // Check if category exists
-    const category = await queryOne(
-      'SELECT id_kategori FROM categories WHERE id_kategori = ?',
-      [id]
+    const category = await col('categories').findOne(
+      { id_kategori: categoryId },
+      { projection: { id_kategori: 1 } }
     );
 
     if (!category) {
       return res.status(404).json({
         success: false,
         message: 'Kategori tidak ditemukan',
-        data: null
+        data: null,
       });
     }
 
-    // Delete category
-    await query(
-      'DELETE FROM categories WHERE id_kategori = ?',
-      [id]
+    // Replicate ON DELETE SET NULL on classes.id_kategori
+    await col('classes').updateMany(
+      { id_kategori: categoryId },
+      { $set: { id_kategori: null, updated_at: new Date() } }
     );
+
+    await col('categories').deleteOne({ id_kategori: categoryId });
 
     res.json({
       success: true,
       message: 'Kategori berhasil dihapus',
-      data: null
+      data: null,
     });
   } catch (error) {
     console.error('Delete category error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat menghapus kategori',
-      data: null
+      data: null,
     });
   }
 }

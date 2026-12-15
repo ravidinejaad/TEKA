@@ -1,47 +1,62 @@
-import { query } from '../database/connection.js';
+import { col } from '../database/connection.js';
+
+function formatTanggal(dateValue) {
+  if (!dateValue) return null;
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 /**
  * Get notifications for logged-in user
  */
 export const getNotifications = async (req, res) => {
   try {
-    const userId = req.user.id_user;
-    const { limit = 50, offset = 0 } = req.query;
+    const userId = Number(req.user.id_user);
+    const limitNum = parseInt(req.query.limit ?? 50, 10) || 50;
+    const offsetNum = parseInt(req.query.offset ?? 0, 10) || 0;
 
-    const notifications = await query(
-      `SELECT 
-        id_notifikasi,
-        judul,
-        pesan,
-        tipe,
-        terbaca,
-        created_at,
-        DATE_FORMAT(created_at, '%d/%m/%Y %H:%i') as tanggal_format
-      FROM notifications 
-      WHERE id_user = ? 
-      ORDER BY created_at DESC 
-      LIMIT ? OFFSET ?`,
-      [userId, parseInt(limit), parseInt(offset)]
-    );
+    const [rawNotifications, unreadCount] = await Promise.all([
+      col('notifications')
+        .find(
+          { id_user: userId },
+          {
+            projection: {
+              _id: 0,
+              id_notifikasi: 1,
+              judul: 1,
+              pesan: 1,
+              tipe: 1,
+              terbaca: 1,
+              created_at: 1,
+            },
+          }
+        )
+        .sort({ created_at: -1 })
+        .skip(offsetNum)
+        .limit(limitNum)
+        .toArray(),
+      col('notifications').countDocuments({ id_user: userId, terbaca: false }),
+    ]);
 
-    // Count unread
-    const unreadResult = await query(
-      'SELECT COUNT(*) as unread_count FROM notifications WHERE id_user = ? AND terbaca = FALSE',
-      [userId]
-    );
+    const notifications = rawNotifications.map((n) => ({
+      ...n,
+      tanggal_format: formatTanggal(n.created_at),
+    }));
 
     res.json({
       success: true,
       data: notifications,
-      unread_count: unreadResult[0]?.unread_count || 0,
-      total: notifications.length
+      unread_count: unreadCount,
+      total: notifications.length,
     });
   } catch (error) {
     console.error('Get notifications error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal mengambil notifikasi',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -51,14 +66,11 @@ export const getNotifications = async (req, res) => {
  */
 export const getUnreadCount = async (req, res) => {
   try {
-    const userId = req.user.id_user;
-
-    const result = await query(
-      'SELECT COUNT(*) as count FROM notifications WHERE id_user = ? AND terbaca = FALSE',
-      [userId]
-    );
-
-    const count = Number(result[0]?.count || 0);
+    const userId = Number(req.user.id_user);
+    const count = await col('notifications').countDocuments({
+      id_user: userId,
+      terbaca: false,
+    });
 
     res.json({
       success: true,
@@ -74,7 +86,7 @@ export const getUnreadCount = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Gagal menghitung notifikasi belum dibaca',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -84,37 +96,36 @@ export const getUnreadCount = async (req, res) => {
  */
 export const markAsRead = async (req, res) => {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
+    const notifId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
 
-    // Verify notification belongs to user
-    const notifications = await query(
-      'SELECT id_notifikasi FROM notifications WHERE id_notifikasi = ? AND id_user = ?',
-      [id, userId]
+    const existing = await col('notifications').findOne(
+      { id_notifikasi: notifId, id_user: userId },
+      { projection: { id_notifikasi: 1 } }
     );
 
-    if (!notifications || notifications.length === 0) {
+    if (!existing) {
       return res.status(404).json({
         success: false,
-        message: 'Notifikasi tidak ditemukan'
+        message: 'Notifikasi tidak ditemukan',
       });
     }
 
-    await query(
-      'UPDATE notifications SET terbaca = TRUE WHERE id_notifikasi = ?',
-      [id]
+    await col('notifications').updateOne(
+      { id_notifikasi: notifId },
+      { $set: { terbaca: true } }
     );
 
     res.json({
       success: true,
-      message: 'Notifikasi ditandai sudah dibaca'
+      message: 'Notifikasi ditandai sudah dibaca',
     });
   } catch (error) {
     console.error('Mark as read error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal menandai notifikasi',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -124,23 +135,23 @@ export const markAsRead = async (req, res) => {
  */
 export const markAllAsRead = async (req, res) => {
   try {
-    const userId = req.user.id_user;
+    const userId = Number(req.user.id_user);
 
-    await query(
-      'UPDATE notifications SET terbaca = TRUE WHERE id_user = ? AND terbaca = FALSE',
-      [userId]
+    await col('notifications').updateMany(
+      { id_user: userId, terbaca: false },
+      { $set: { terbaca: true } }
     );
 
     res.json({
       success: true,
-      message: 'Semua notifikasi ditandai sudah dibaca'
+      message: 'Semua notifikasi ditandai sudah dibaca',
     });
   } catch (error) {
     console.error('Mark all as read error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal menandai semua notifikasi',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -150,34 +161,33 @@ export const markAllAsRead = async (req, res) => {
  */
 export const deleteNotification = async (req, res) => {
   try {
-    const { id } = req.params;
-    const userId = req.user.id_user;
+    const notifId = Number(req.params.id);
+    const userId = Number(req.user.id_user);
 
-    // Verify notification belongs to user
-    const notifications = await query(
-      'SELECT id_notifikasi FROM notifications WHERE id_notifikasi = ? AND id_user = ?',
-      [id, userId]
+    const existing = await col('notifications').findOne(
+      { id_notifikasi: notifId, id_user: userId },
+      { projection: { id_notifikasi: 1 } }
     );
 
-    if (!notifications || notifications.length === 0) {
+    if (!existing) {
       return res.status(404).json({
         success: false,
-        message: 'Notifikasi tidak ditemukan'
+        message: 'Notifikasi tidak ditemukan',
       });
     }
 
-    await query('DELETE FROM notifications WHERE id_notifikasi = ?', [id]);
+    await col('notifications').deleteOne({ id_notifikasi: notifId });
 
     res.json({
       success: true,
-      message: 'Notifikasi berhasil dihapus'
+      message: 'Notifikasi berhasil dihapus',
     });
   } catch (error) {
     console.error('Delete notification error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal menghapus notifikasi',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -187,23 +197,23 @@ export const deleteNotification = async (req, res) => {
  */
 export const deleteAllRead = async (req, res) => {
   try {
-    const userId = req.user.id_user;
+    const userId = Number(req.user.id_user);
 
-    await query(
-      'DELETE FROM notifications WHERE id_user = ? AND terbaca = TRUE',
-      [userId]
-    );
+    await col('notifications').deleteMany({
+      id_user: userId,
+      terbaca: true,
+    });
 
     res.json({
       success: true,
-      message: 'Semua notifikasi yang sudah dibaca berhasil dihapus'
+      message: 'Semua notifikasi yang sudah dibaca berhasil dihapus',
     });
   } catch (error) {
     console.error('Delete all read error:', error);
     res.status(500).json({
       success: false,
       message: 'Gagal menghapus notifikasi',
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -214,5 +224,5 @@ export default {
   markAsRead,
   markAllAsRead,
   deleteNotification,
-  deleteAllRead
+  deleteAllRead,
 };

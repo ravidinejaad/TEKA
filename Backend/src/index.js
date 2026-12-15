@@ -35,24 +35,29 @@ app.use((req, res, next) => {
   next();
 });
 
-// CORS configuration - Allow multiple origins including ngrok
+// CORS configuration - Allow configured origins, localhost, Vercel previews, and ngrok
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
-  process.env.CORS_ORIGIN,
-  process.env.FRONTEND_URL
+  ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
+  ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map((s) => s.trim()) : [])
 ].filter(Boolean);
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl)
+    // Allow requests with no origin (like mobile apps, health checks, or curl)
     if (!origin) return callback(null, true);
-    
-    // Check if origin is in allowed list or is ngrok domain
-    if (allowedOrigins.includes(origin) || origin.includes('.ngrok') || origin.includes('.ngrok-free.app')) {
+
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.endsWith('.vercel.app') ||
+      origin.includes('.ngrok') ||
+      origin.includes('.ngrok-free.app') ||
+      process.env.NODE_ENV !== 'production'
+    ) {
       callback(null, true);
     } else {
-      callback(null, true); // Allow all in development
+      callback(new Error('Not allowed by CORS'));
     }
   },
   credentials: true,

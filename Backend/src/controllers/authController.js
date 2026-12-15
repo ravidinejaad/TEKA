@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { query, queryOne } from '../database/connection.js';
+import { col, getNextSequence, escapeRegex } from '../database/connection.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { generateToken, generateRefreshToken } from '../middleware/auth.js';
 import { sendPasswordResetEmail } from '../utils/email.js';
@@ -12,29 +12,36 @@ export async function register(req, res) {
     const { nama, email, password } = req.body;
 
     // Check if email already exists
-    const existingUser = await queryOne(
-      'SELECT id_user FROM users WHERE email = ?',
-      [email]
+    const existingUser = await col('users').findOne(
+      { email },
+      { projection: { id_user: 1 } }
     );
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
         message: 'Email sudah terdaftar',
-        data: null
+        data: null,
       });
     }
 
     // Hash password
     const hashedPassword = await hashPassword(password);
+    const userId = await getNextSequence('users');
+    const now = new Date();
 
     // Insert user
-    const result = await query(
-      'INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, ?)',
-      [nama, email, hashedPassword, 'student']
-    );
-
-    const userId = result.insertId;
+    await col('users').insertOne({
+      id_user: userId,
+      nama,
+      email,
+      password_hash: hashedPassword,
+      role: 'student',
+      status_aktif: true,
+      foto_profil: null,
+      created_at: now,
+      updated_at: now,
+    });
 
     // Notify admins when a new student registers (non-blocking)
     notifyAllAdmins(
@@ -56,15 +63,15 @@ export async function register(req, res) {
         email,
         role: 'student',
         token,
-        refreshToken
-      }
+        refreshToken,
+      },
     });
   } catch (error) {
     console.error('Register error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat registrasi',
-      data: null
+      data: null,
     });
   }
 }
@@ -75,16 +82,16 @@ export async function login(req, res) {
     const { email, password } = req.body;
 
     // Find user by email
-    const user = await queryOne(
-      'SELECT id_user, nama, email, password_hash, role, status_aktif FROM users WHERE email = ?',
-      [email]
+    const user = await col('users').findOne(
+      { email },
+      { projection: { id_user: 1, nama: 1, email: 1, password_hash: 1, role: 1, status_aktif: 1 } }
     );
 
     if (!user) {
       return res.status(401).json({
         success: false,
         message: 'Email atau password salah',
-        data: null
+        data: null,
       });
     }
 
@@ -93,7 +100,7 @@ export async function login(req, res) {
       return res.status(401).json({
         success: false,
         message: 'Akun Anda telah dinonaktifkan',
-        data: null
+        data: null,
       });
     }
 
@@ -104,7 +111,7 @@ export async function login(req, res) {
       return res.status(401).json({
         success: false,
         message: 'Email atau password salah',
-        data: null
+        data: null,
       });
     }
 
@@ -121,15 +128,15 @@ export async function login(req, res) {
         email: user.email,
         role: user.role,
         token,
-        refreshToken
-      }
+        refreshToken,
+      },
     });
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat login',
-      data: null
+      data: null,
     });
   }
 }
@@ -139,7 +146,7 @@ export async function logout(req, res) {
   res.json({
     success: true,
     message: 'Logout berhasil',
-    data: null
+    data: null,
   });
 }
 
@@ -152,7 +159,7 @@ export async function refreshToken(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Refresh token diperlukan',
-        data: null
+        data: null,
       });
     }
 
@@ -166,15 +173,15 @@ export async function refreshToken(req, res) {
       success: true,
       message: 'Token berhasil diperbarui',
       data: {
-        token: newToken
-      }
+        token: newToken,
+      },
     });
   } catch (error) {
     console.error('Refresh token error:', error);
     res.status(401).json({
       success: false,
       message: 'Refresh token tidak valid',
-      data: null
+      data: null,
     });
   }
 }
@@ -188,16 +195,16 @@ export async function forgotPassword(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Email wajib diisi',
-        data: null
+        data: null,
       });
     }
 
     const normalizedEmail = String(email || '').trim().toLowerCase();
 
-    // Find user by email
-    const user = await queryOne(
-      'SELECT id_user, nama, email FROM users WHERE LOWER(TRIM(email)) = ?',
-      [normalizedEmail]
+    // Find user by email (case-insensitive)
+    const user = await col('users').findOne(
+      { email: { $regex: `^\\s*${escapeRegex(normalizedEmail)}\\s*$`, $options: 'i' } },
+      { projection: { id_user: 1, nama: 1, email: 1 } }
     );
 
     // Always return success (security: don't reveal if email exists when SMTP is active)
@@ -205,27 +212,47 @@ export async function forgotPassword(req, res) {
       return res.json({
         success: true,
         message: 'Jika email terdaftar, instruksi reset password telah diproses.',
-        data: null
+        data: null,
       });
     }
 
     // Generate reset token (random 32 bytes hex)
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
-    
+
     // Token expires in 1 hour
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const now = new Date();
 
-    // Store reset token in database
-    await query(
-      `INSERT INTO password_reset_tokens (id_user, token_hash, expires_at, used) 
-       VALUES (?, ?, ?, FALSE)
-       ON DUPLICATE KEY UPDATE 
-       token_hash = VALUES(token_hash), 
-       expires_at = VALUES(expires_at), 
-       used = FALSE`,
-      [user.id_user, resetTokenHash, expiresAt]
+    // Upsert reset token (equivalent to ON DUPLICATE KEY UPDATE on id_user)
+    const existingToken = await col('password_reset_tokens').findOne(
+      { id_user: user.id_user },
+      { projection: { id: 1 } }
     );
+
+    if (existingToken) {
+      await col('password_reset_tokens').updateOne(
+        { id_user: user.id_user },
+        {
+          $set: {
+            token_hash: resetTokenHash,
+            expires_at: expiresAt,
+            used: false,
+            created_at: now,
+          },
+        }
+      );
+    } else {
+      const id = await getNextSequence('password_reset_tokens');
+      await col('password_reset_tokens').insertOne({
+        id,
+        id_user: user.id_user,
+        token_hash: resetTokenHash,
+        expires_at: expiresAt,
+        used: false,
+        created_at: now,
+      });
+    }
 
     const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
     let emailSent = false;
@@ -251,14 +278,14 @@ export async function forgotPassword(req, res) {
             resetToken,
             resetUrl: `/reset-password?token=${resetToken}`,
           }
-        : null
+        : null,
     });
   } catch (error) {
     console.error('Forgot password error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat memproses permintaan',
-      data: null
+      data: null,
     });
   }
 }
@@ -272,7 +299,7 @@ export async function resetPassword(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Token dan password baru wajib diisi',
-        data: null
+        data: null,
       });
     }
 
@@ -280,7 +307,7 @@ export async function resetPassword(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Password minimal 6 karakter',
-        data: null
+        data: null,
       });
     }
 
@@ -288,28 +315,38 @@ export async function resetPassword(req, res) {
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
     // Find valid token
-    const resetRecord = await queryOne(
-      `SELECT prt.id_user, prt.expires_at, prt.used, u.email, u.nama 
-       FROM password_reset_tokens prt
-       JOIN users u ON prt.id_user = u.id_user
-       WHERE prt.token_hash = ? AND prt.used = FALSE`,
-      [tokenHash]
-    );
+    const tokenDoc = await col('password_reset_tokens').findOne({
+      token_hash: tokenHash,
+      used: false,
+    });
 
-    if (!resetRecord) {
+    if (!tokenDoc) {
       return res.status(400).json({
         success: false,
         message: 'Token reset tidak valid atau sudah digunakan',
-        data: null
+        data: null,
+      });
+    }
+
+    const userDoc = await col('users').findOne(
+      { id_user: tokenDoc.id_user },
+      { projection: { id_user: 1, email: 1, nama: 1 } }
+    );
+
+    if (!userDoc) {
+      return res.status(400).json({
+        success: false,
+        message: 'Token reset tidak valid atau sudah digunakan',
+        data: null,
       });
     }
 
     // Check if token expired
-    if (new Date() > new Date(resetRecord.expires_at)) {
+    if (new Date() > new Date(tokenDoc.expires_at)) {
       return res.status(400).json({
         success: false,
         message: 'Token reset sudah kadaluarsa. Silakan minta reset password baru',
-        data: null
+        data: null,
       });
     }
 
@@ -317,27 +354,27 @@ export async function resetPassword(req, res) {
     const hashedPassword = await hashPassword(newPassword);
 
     // Update password and mark token as used
-    await query(
-      'UPDATE users SET password_hash = ? WHERE id_user = ?',
-      [hashedPassword, resetRecord.id_user]
+    await col('users').updateOne(
+      { id_user: tokenDoc.id_user },
+      { $set: { password_hash: hashedPassword, updated_at: new Date() } }
     );
 
-    await query(
-      'UPDATE password_reset_tokens SET used = TRUE WHERE token_hash = ?',
-      [tokenHash]
+    await col('password_reset_tokens').updateOne(
+      { token_hash: tokenHash },
+      { $set: { used: true } }
     );
 
     res.json({
       success: true,
       message: 'Password berhasil direset. Silakan login dengan password baru',
-      data: null
+      data: null,
     });
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mereset password',
-      data: null
+      data: null,
     });
   }
 }

@@ -22,8 +22,8 @@ export function errorHandler(err, req, res, next) {
     message = 'Forbidden';
   }
 
-  // MySQL errors
-  if (err.code === 'ER_DUP_ENTRY') {
+  // MongoDB / database duplicate key errors
+  if (err.code === 11000 || err.code === 'ER_DUP_ENTRY') {
     statusCode = 409;
     message = 'Data sudah ada dalam sistem';
   }

@@ -1,65 +1,115 @@
-import mysql from 'mysql2/promise.js';
+import { MongoClient } from 'mongodb';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Create connection pool
-const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  port: process.env.DB_PORT || 3306,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  enableKeepAlive: true,
-  keepAliveInitialDelayMs: 0,
-});
+const mongoUri = process.env.MONGODB_URI;
+const dbName = process.env.MONGODB_DB_NAME || 'teka_db';
 
-// Test connection on startup
+let client = null;
+let dbInstance = null;
+
+/**
+ * Connect to MongoDB Atlas and verify with ping
+ */
 export async function initializeDatabase() {
+  if (dbInstance) return dbInstance;
+
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is not configured in environment variables');
+  }
+
   try {
-    const connection = await pool.getConnection();
-    console.log('✅ Database connection successful');
-    connection.release();
+    client = new MongoClient(mongoUri, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    });
+    await client.connect();
+    dbInstance = client.db(dbName);
+    await dbInstance.command({ ping: 1 });
+    console.log(`✅ MongoDB Atlas connection successful (db: ${dbName})`);
+    return dbInstance;
   } catch (error) {
-    console.error('❌ Database connection failed:', error.message);
+    console.error('❌ MongoDB connection failed:', error.message);
     throw error;
   }
 }
 
-// Helper function for queries
-export async function query(sql, params = []) {
-  try {
-    const [results] = await pool.execute(sql, params);
-    return results;
-  } catch (error) {
-    console.error('Database query error:', error);
-    throw error;
+/**
+ * Get active MongoDB Db instance
+ */
+export function getDb() {
+  if (!dbInstance) {
+    throw new Error('Database has not been initialized. Call initializeDatabase() first.');
   }
+  return dbInstance;
 }
 
-// Helper function for single row
-export async function queryOne(sql, params = []) {
-  const results = await query(sql, params);
-  return results.length > 0 ? results[0] : null;
+/**
+ * Get a MongoDB collection by name
+ */
+export function col(name) {
+  return getDb().collection(name);
 }
 
-// Helper function for transaction
+/**
+ * Generate next auto-increment numeric ID from counters collection
+ */
+export async function getNextSequence(sequenceName, session = null) {
+  const options = { upsert: true, returnDocument: 'after' };
+  if (session) options.session = session;
+
+  const result = await col('counters').findOneAndUpdate(
+    { _id: sequenceName },
+    { $inc: { seq: 1 } },
+    options
+  );
+  return result.seq;
+}
+
+/**
+ * Execute callback inside a MongoDB multi-document transaction
+ */
 export async function transaction(callback) {
-  const connection = await pool.getConnection();
+  if (!client) {
+    throw new Error('MongoClient has not been initialized.');
+  }
+  const session = client.startSession();
+  let output;
   try {
-    await connection.beginTransaction();
-    const result = await callback(connection);
-    await connection.commit();
-    return result;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
+    await session.withTransaction(async () => {
+      output = await callback(session);
+    });
+    return output;
   } finally {
-    connection.release();
+    await session.endSession();
   }
 }
 
-export default pool;
+/**
+ * Escape special regex characters for safe LIKE-style search
+ */
+export function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Gracefully close MongoDB connection
+ */
+export async function closeDatabase() {
+  if (client) {
+    await client.close();
+    client = null;
+    dbInstance = null;
+  }
+}
+
+export default {
+  initializeDatabase,
+  getDb,
+  col,
+  getNextSequence,
+  transaction,
+  escapeRegex,
+  closeDatabase,
+};

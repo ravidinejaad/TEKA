@@ -1,28 +1,58 @@
-import { query } from '../database/connection.js';
+import { col, getNextSequence } from '../database/connection.js';
+
+/**
+ * Map internal notification tipe into schema-compatible enum while preserving compatibility
+ */
+function normalizeNotificationType(tipe) {
+  if (tipe === 'quiz_baru' || tipe === 'pengumuman' || tipe === 'aktivitas') {
+    return tipe;
+  }
+  return tipe || 'pengumuman';
+}
 
 /**
  * Create notification helper
  * @param {number|array} userId - Single user ID or array of user IDs
  * @param {string} judul - Notification title
  * @param {string} pesan - Notification message
- * @param {string} tipe - Notification type: 'info', 'sukses', 'peringatan'
+ * @param {string} tipe - Notification type
  */
 export async function createNotification(userId, judul, pesan, tipe = 'info') {
   try {
+    const now = new Date();
+    const normalizedType = normalizeNotificationType(tipe);
+
     if (Array.isArray(userId)) {
-      for (const id of userId) {
-        await query(
-          'INSERT INTO notifications (id_user, judul, pesan, tipe) VALUES (?, ?, ?, ?)',
-          [id, judul, pesan, tipe]
-        );
+      const uniqueIds = [...new Set(userId.map((id) => Number(id)).filter((id) => !Number.isNaN(id)))];
+      if (uniqueIds.length === 0) return { success: true, count: 0 };
+
+      const docs = [];
+      for (const id of uniqueIds) {
+        const id_notifikasi = await getNextSequence('notifications');
+        docs.push({
+          id_notifikasi,
+          id_user: id,
+          judul,
+          pesan: pesan ?? null,
+          tipe: normalizedType,
+          terbaca: false,
+          created_at: now,
+        });
       }
-      return { success: true, count: userId.length };
+      await col('notifications').insertMany(docs);
+      return { success: true, count: docs.length };
     }
 
-    await query(
-      'INSERT INTO notifications (id_user, judul, pesan, tipe) VALUES (?, ?, ?, ?)',
-      [userId, judul, pesan, tipe]
-    );
+    const id_notifikasi = await getNextSequence('notifications');
+    await col('notifications').insertOne({
+      id_notifikasi,
+      id_user: Number(userId),
+      judul,
+      pesan: pesan ?? null,
+      tipe: normalizedType,
+      terbaca: false,
+      created_at: now,
+    });
     return { success: true, count: 1 };
   } catch (error) {
     console.error('Error creating notification:', error);
@@ -35,13 +65,14 @@ export async function createNotification(userId, judul, pesan, tipe = 'info') {
  */
 export async function notifyClassStudents(classId, judul, pesan, tipe = 'info') {
   try {
-    const students = await query(
-      `SELECT DISTINCT u.id_user 
-       FROM users u
-       JOIN class_members cm ON u.id_user = cm.id_user
-       WHERE cm.id_kelas = ? AND u.role = 'student'`,
-      [classId]
-    );
+    const cid = Number(classId);
+    const members = await col('class_members').find({ id_kelas: cid }).toArray();
+    if (members.length === 0) return { success: true, count: 0 };
+
+    const memberIds = [...new Set(members.map((m) => m.id_user))];
+    const students = await col('users')
+      .find({ id_user: { $in: memberIds }, role: 'student' }, { projection: { id_user: 1 } })
+      .toArray();
 
     if (students.length === 0) {
       return { success: true, count: 0 };
@@ -60,16 +91,16 @@ export async function notifyClassStudents(classId, judul, pesan, tipe = 'info') 
  */
 export async function notifyClassTeacher(classId, judul, pesan, tipe = 'info') {
   try {
-    const teachers = await query(
-      'SELECT id_pengajar FROM classes WHERE id_kelas = ?',
-      [classId]
+    const cls = await col('classes').findOne(
+      { id_kelas: Number(classId) },
+      { projection: { id_pengajar: 1 } }
     );
 
-    if (!teachers || teachers.length === 0 || !teachers[0].id_pengajar) {
+    if (!cls || !cls.id_pengajar) {
       return { success: false, error: 'Guru tidak ditemukan' };
     }
 
-    return await createNotification(teachers[0].id_pengajar, judul, pesan, tipe);
+    return await createNotification(cls.id_pengajar, judul, pesan, tipe);
   } catch (error) {
     console.error('Error notifying class teacher:', error);
     return { success: false, error: error.message };
@@ -81,7 +112,9 @@ export async function notifyClassTeacher(classId, judul, pesan, tipe = 'info') {
  */
 export async function notifyAllAdmins(judul, pesan, tipe = 'info') {
   try {
-    const admins = await query("SELECT id_user FROM users WHERE role = 'admin'");
+    const admins = await col('users')
+      .find({ role: 'admin' }, { projection: { id_user: 1 } })
+      .toArray();
     if (admins.length === 0) {
       return { success: true, count: 0 };
     }
@@ -99,21 +132,18 @@ export async function notifyAllAdmins(judul, pesan, tipe = 'info') {
  */
 export async function notifyQuizPublished(quizId) {
   try {
-    const quizzes = await query(
-      `SELECT q.judul, q.id_kelas, c.nama_kelas
-       FROM quizzes q
-       JOIN classes c ON q.id_kelas = c.id_kelas
-       WHERE q.id_kuis = ?`,
-      [quizId]
-    );
-
-    if (!quizzes || quizzes.length === 0) {
+    const quiz = await col('quizzes').findOne({ id_kuis: Number(quizId) });
+    if (!quiz) {
       return { success: false, error: 'Kuis tidak ditemukan' };
     }
 
-    const quiz = quizzes[0];
+    const cls = await col('classes').findOne({ id_kelas: quiz.id_kelas });
+    if (!cls) {
+      return { success: false, error: 'Kelas tidak ditemukan' };
+    }
+
     const judul = 'Kuis Baru Tersedia';
-    const pesan = `Kuis "${quiz.judul}" telah dipublikasikan di kelas ${quiz.nama_kelas}. Segera kerjakan!`;
+    const pesan = `Kuis "${quiz.judul}" telah dipublikasikan di kelas ${cls.nama_kelas}. Segera kerjakan!`;
 
     return await notifyClassStudents(quiz.id_kelas, judul, pesan, 'info');
   } catch (error) {
@@ -127,29 +157,28 @@ export async function notifyQuizPublished(quizId) {
  */
 export async function notifyQuizCompleted(attemptId) {
   try {
-    const attempts = await query(
-      `SELECT qa.id_kuis, qa.id_user, q.judul as judul_kuis, q.id_kelas, 
-              u.nama as nama_siswa, qa.skor, qa.status
-       FROM quiz_attempts qa
-       JOIN quizzes q ON qa.id_kuis = q.id_kuis
-       JOIN users u ON qa.id_user = u.id_user
-       WHERE qa.id_percobaan = ?`,
-      [attemptId]
-    );
-
-    if (!attempts || attempts.length === 0) {
+    const attempt = await col('quiz_attempts').findOne({ id_percobaan: Number(attemptId) });
+    if (!attempt) {
       return { success: false, error: 'Percobaan tidak ditemukan' };
     }
 
-    const attempt = attempts[0];
+    const [quiz, student] = await Promise.all([
+      col('quizzes').findOne({ id_kuis: attempt.id_kuis }),
+      col('users').findOne({ id_user: attempt.id_user }, { projection: { nama: 1 } }),
+    ]);
+
+    if (!quiz || !student) {
+      return { success: false, error: 'Data kuis atau siswa tidak ditemukan' };
+    }
+
     const judul = 'Siswa Menyelesaikan Kuis';
     const scoreInfo =
       attempt.skor !== null && attempt.skor !== undefined
         ? `dengan skor ${Math.round(Number(attempt.skor))}`
         : '(menunggu penilaian esai)';
-    const pesan = `${attempt.nama_siswa} telah menyelesaikan kuis "${attempt.judul_kuis}" ${scoreInfo}.`;
+    const pesan = `${student.nama} telah menyelesaikan kuis "${quiz.judul}" ${scoreInfo}.`;
 
-    return await notifyClassTeacher(attempt.id_kelas, judul, pesan, 'sukses');
+    return await notifyClassTeacher(quiz.id_kelas, judul, pesan, 'sukses');
   } catch (error) {
     console.error('Error notifying quiz completed:', error);
     return { success: false, error: error.message };
@@ -161,21 +190,18 @@ export async function notifyQuizCompleted(attemptId) {
  */
 export async function notifyQuizGraded(attemptId) {
   try {
-    const attempts = await query(
-      `SELECT qa.id_user, q.judul as judul_kuis, qa.skor
-       FROM quiz_attempts qa
-       JOIN quizzes q ON qa.id_kuis = q.id_kuis
-       WHERE qa.id_percobaan = ?`,
-      [attemptId]
-    );
-
-    if (!attempts || attempts.length === 0) {
+    const attempt = await col('quiz_attempts').findOne({ id_percobaan: Number(attemptId) });
+    if (!attempt) {
       return { success: false, error: 'Percobaan tidak ditemukan' };
     }
 
-    const attempt = attempts[0];
+    const quiz = await col('quizzes').findOne({ id_kuis: attempt.id_kuis }, { projection: { judul: 1 } });
+    if (!quiz) {
+      return { success: false, error: 'Kuis tidak ditemukan' };
+    }
+
     const judul = 'Kuis Anda Telah Dinilai';
-    const pesan = `Kuis "${attempt.judul_kuis}" telah dinilai. Skor Anda: ${
+    const pesan = `Kuis "${quiz.judul}" telah dinilai. Skor Anda: ${
       attempt.skor !== null && attempt.skor !== undefined ? Math.round(Number(attempt.skor)) : '-'
     }.`;
 
@@ -191,15 +217,17 @@ export async function notifyQuizGraded(attemptId) {
  */
 export async function notifyStudentJoinedClass(classId, studentId) {
   try {
-    const students = await query('SELECT nama FROM users WHERE id_user = ?', [studentId]);
-    const classes = await query('SELECT nama_kelas FROM classes WHERE id_kelas = ?', [classId]);
+    const [student, cls] = await Promise.all([
+      col('users').findOne({ id_user: Number(studentId) }, { projection: { nama: 1 } }),
+      col('classes').findOne({ id_kelas: Number(classId) }, { projection: { nama_kelas: 1 } }),
+    ]);
 
-    if (!students || students.length === 0 || !classes || classes.length === 0) {
+    if (!student || !cls) {
       return { success: false, error: 'Data tidak ditemukan' };
     }
 
     const judul = 'Siswa Baru Bergabung';
-    const pesan = `${students[0].nama} telah bergabung ke kelas ${classes[0].nama_kelas}.`;
+    const pesan = `${student.nama} telah bergabung ke kelas ${cls.nama_kelas}.`;
 
     return await notifyClassTeacher(classId, judul, pesan, 'info');
   } catch (error) {
