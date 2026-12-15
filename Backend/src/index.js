@@ -91,12 +91,33 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Server is running',
-    timestamp: new Date().toISOString()
-  });
+app.get('/health', async (req, res) => {
+  try {
+    await initializeDatabase();
+    res.json({
+      success: true,
+      message: 'Server is running',
+      database: 'connected',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(503).json({
+      success: false,
+      message: 'Database connection failed',
+      database: 'disconnected',
+      timestamp: new Date().toISOString()
+    });
+  }
+});
+
+// Ensure MongoDB Atlas connection is ready before handling API requests (critical for Vercel Serverless)
+app.use('/api', async (req, res, next) => {
+  try {
+    await initializeDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ============================================
@@ -121,13 +142,13 @@ app.use(notFound);
 app.use(errorHandler);
 
 // ============================================
-// Start Server
+// Start Server (local development & traditional hosts only; Vercel invokes exported app)
 // ============================================
 async function startServer() {
   try {
     // Initialize database
     await initializeDatabase();
-    
+
     app.listen(PORT, () => {
       console.log(`✅ Server running on http://localhost:${PORT}`);
       console.log(`📋 Environment: ${process.env.NODE_ENV || 'development'}`);
@@ -138,4 +159,8 @@ async function startServer() {
   }
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

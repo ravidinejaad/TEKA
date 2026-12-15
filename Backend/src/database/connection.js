@@ -3,36 +3,54 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const mongoUri = process.env.MONGODB_URI;
-const dbName = process.env.MONGODB_DB_NAME || 'teka_db';
+const DEFAULT_DB_NAME = 'teka_db';
 
 let client = null;
 let dbInstance = null;
+let connectionPromise = null;
 
 /**
- * Connect to MongoDB Atlas and verify with ping
+ * Connect to MongoDB Atlas and verify with ping (serverless-safe cached singleton)
  */
 export async function initializeDatabase() {
   if (dbInstance) return dbInstance;
+  if (connectionPromise) return connectionPromise;
+
+  const mongoUri = process.env.MONGODB_URI;
+  const dbName = process.env.MONGODB_DB_NAME || DEFAULT_DB_NAME;
 
   if (!mongoUri) {
     throw new Error('MONGODB_URI is not configured in environment variables');
   }
 
-  try {
-    client = new MongoClient(mongoUri, {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10000,
-    });
-    await client.connect();
-    dbInstance = client.db(dbName);
-    await dbInstance.command({ ping: 1 });
-    console.log(`✅ MongoDB Atlas connection successful (db: ${dbName})`);
-    return dbInstance;
-  } catch (error) {
-    console.error('❌ MongoDB connection failed:', error.message);
-    throw error;
-  }
+  connectionPromise = (async () => {
+    try {
+      client = new MongoClient(mongoUri, {
+        maxPoolSize: 10,
+        minPoolSize: 0,
+        maxIdleTimeMS: 60000,
+        serverSelectionTimeoutMS: 10000,
+      });
+      await client.connect();
+      const db = client.db(dbName);
+      await db.command({ ping: 1 });
+      dbInstance = db;
+      console.log(`✅ MongoDB Atlas connection successful (db: ${dbName})`);
+      return dbInstance;
+    } catch (error) {
+      dbInstance = null;
+      if (client) {
+        await client.close().catch(() => {});
+        client = null;
+      }
+      console.error('❌ MongoDB connection failed:', error.message);
+      throw error;
+    } finally {
+      connectionPromise = null;
+    }
+  })();
+
+  return connectionPromise;
 }
 
 /**
