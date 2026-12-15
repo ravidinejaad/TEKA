@@ -302,11 +302,11 @@ export default function AdminAnalyticsPage() {
                 <Target className="w-6 h-6 text-orange-600 dark:text-orange-400" />
               </div>
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Isian Singkat
+                Essai
               </p>
             </div>
             <p className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-              {analytics.questions?.isian_singkat || 0}
+              {(analytics.questions?.essai || 0) + (analytics.questions?.isian_singkat || 0)}
             </p>
           </div>
         </div>

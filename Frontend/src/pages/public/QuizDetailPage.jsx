@@ -26,6 +26,7 @@ export default function QuizDetailPage() {
   const [accessCode, setAccessCode] = useState('');
   const [userAttempts, setUserAttempts] = useState([]);
   const [hasCompletedAttempt, setHasCompletedAttempt] = useState(false);
+  const [ongoingAttempt, setOngoingAttempt] = useState(null);
 
   useEffect(() => {
     fetchQuizDetail();
@@ -45,8 +46,10 @@ export default function QuizDetailPage() {
           const attempts = attemptsResponse?.data || [];
           setUserAttempts(attempts);
           
-          // Check if there's any completed attempt (submitted or graded)
+          // Check if there's any completed attempt (submitted or graded) or active ongoing attempt
+          const ongoing = attempts.find((a) => a.status === 'ongoing') || null;
           const completed = attempts.some(a => a.status === 'submitted' || a.status === 'graded');
+          setOngoingAttempt(ongoing);
           setHasCompletedAttempt(completed);
         } catch (err) {
           // Silently fail - attempts check is optional
@@ -67,8 +70,8 @@ export default function QuizDetailPage() {
       
       const quizId = parseInt(id);
       
-      // Check if access code is required
-      if (quiz.memerlukan_kode) {
+      // Check if access code is required (not needed when resuming an ongoing attempt)
+      if (quiz.memerlukan_kode && !ongoingAttempt) {
         if (!accessCode) {
           setShowAccessCodeModal(true);
           setStarting(false);
@@ -76,29 +79,31 @@ export default function QuizDetailPage() {
         }
       }
 
-      // Use QuizContext's startQuiz (handles shuffle on client)
-      const attemptData = await startQuiz(quizId, accessCode);
+      // Use QuizContext's startQuiz (resumes ongoing attempt or starts new)
+      const attemptData = await startQuiz(quizId, ongoingAttempt ? null : accessCode);
       const attemptId = attemptData?.id_percobaan;
       
       if (attemptId) {
-        // Success - close modal and navigate
         setShowAccessCodeModal(false);
-        toast.success('Kuis dimulai! Semangat!');
+        toast.success(attemptData.resumed ? 'Melanjutkan pengerjaan kuis!' : 'Kuis dimulai! Semangat!');
         navigate(`/quiz/play/${attemptId}`);
       } else {
         throw new Error('Gagal mendapatkan ID percobaan');
       }
     } catch (error) {
-      // Handle specific error cases
+      const errorData = error.data?.data || error.response?.data?.data;
+      if (errorData?.expired_attempt_id) {
+        toast.error(error.message || 'Waktu ujian Anda sebelumnya telah habis.');
+        navigate(`/quiz/result/${errorData.expired_attempt_id}`);
+        return;
+      }
+
       const errorMessage = error.response?.data?.message || error.message || 'Gagal memulai kuis';
-      
-      // Show error toast
       toast.error(errorMessage);
       
-      // If wrong access code, keep modal open and reset input
-      if (error.response?.status === 403 && quiz.memerlukan_kode) {
+      if ((error.status === 403 || error.response?.status === 403) && quiz.memerlukan_kode) {
         setAccessCode('');
-        setShowAccessCodeModal(true); // Keep modal open
+        setShowAccessCodeModal(true);
       }
     } finally {
       setStarting(false);
@@ -209,8 +214,7 @@ export default function QuizDetailPage() {
             )}
 
             {/* Quiz Info Badges */}
-            {(quiz.memerlukan_kode || (!quiz.bisa_coba_ulang && hasCompletedAttempt) || Boolean(quiz.bisa_coba_ulang)) && (
-              <div className="space-y-3 mb-6">
+            <div className="space-y-3 mb-6">
                 {Boolean(quiz.memerlukan_kode) && (
                   <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                     <Lock className="w-5 h-5 text-amber-600 mt-0.5" />
@@ -240,8 +244,21 @@ export default function QuizDetailPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-slate-600 mt-0.5" />
+                  <div>
+                    <div className="font-semibold text-slate-900 text-sm">Aturan Keluar / Pindah Tab</div>
+                    <div className="text-sm text-slate-600">
+                      {quiz.batas_keluar === null
+                        ? 'Pengajar mengizinkan keluar/pindah tab tanpa batas pelanggaran.'
+                        : Number(quiz.batas_keluar ?? 3) === 0
+                        ? 'Tidak diizinkan keluar/pindah tab selama ujian (keluar 1 kali nilai langsung 0).'
+                        : `Maksimal kesempatan keluar adalah ${quiz.batas_keluar ?? 3} kali. Jika melebihi batas, ujian otomatis disubmit dengan nilai 0.`}
+                    </div>
+                  </div>
+                </div>
               </div>
-            )}
 
             {/* Action Button */}
             <div className="flex flex-col sm:flex-row gap-3">
@@ -262,6 +279,22 @@ export default function QuizDetailPage() {
                   <p className="text-sm text-slate-600">
                     Kuis sudah berakhir pada {new Date(quiz.waktu_selesai).toLocaleString('id-ID')}
                   </p>
+                </div>
+              ) : ongoingAttempt ? (
+                <div className="flex-1 space-y-3">
+                  <div className="p-3.5 bg-purple-50 border border-purple-200 rounded-xl text-xs sm:text-sm text-purple-800">
+                    Anda masih memiliki sesi pengerjaan yang berjalan. Jawaban sebelumnya tersimpan dan waktu ujian tetap berjalan.
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    icon={Play}
+                    onClick={handleStartQuiz}
+                    disabled={starting}
+                    className="w-full"
+                  >
+                    {starting ? 'Memuat...' : 'Lanjutkan Kuis'}
+                  </Button>
                 </div>
               ) : !quiz.bisa_coba_ulang && hasCompletedAttempt ? (
                 <div className="flex-1 p-4 bg-red-50 border border-red-200 rounded-lg text-center">

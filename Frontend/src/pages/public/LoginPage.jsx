@@ -130,9 +130,9 @@ export default function LoginPage() {
                 <span className="text-slate-600 text-xs sm:text-sm">Ingat saya</span>
               </label>
 
-              <span className="text-xs text-purple-600 hover:underline cursor-pointer">
+              <Link to="/forgot-password" className="text-xs font-medium text-purple-600 hover:underline">
                 Lupa sandi?
-              </span>
+              </Link>
             </div>
 
             <Button

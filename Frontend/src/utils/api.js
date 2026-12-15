@@ -82,6 +82,8 @@ export const authAPI = {
   register: (nama, email, password) => API.post('/auth/register', { nama, email, password }),
   logout: () => API.post('/auth/logout'),
   refreshToken: (refreshToken) => API.post('/auth/refresh-token', { refreshToken }),
+  forgotPassword: (email) => API.post('/auth/forgot-password', { email }),
+  resetPassword: (token, newPassword) => API.post('/auth/reset-password', { token, newPassword }),
 };
 
 // Users
@@ -110,9 +112,11 @@ export const quizAPI = {
   update: (id, data) => API.put(`/quizzes/${id}`, data),
   publish: (id) => API.post(`/quizzes/${id}/publish`),
   close: (id) => API.post(`/quizzes/${id}/close`),
+  updateStatus: (id, status) => API.patch(`/quizzes/${id}/status`, { status }),
   startAttempt: (data) => API.post('/quiz-attempts', typeof data === 'object' ? data : { id_kuis: data }),
   getAttempt: (id) => API.get(`/quiz-attempts/${id}`),
   saveAnswer: (attemptId, data) => API.post(`/quiz-attempts/${attemptId}/answers`, data),
+  recordExit: (attemptId) => API.post(`/quiz-attempts/${attemptId}/exit`),
   submitAttempt: (attemptId, data = {}) => API.post(`/quiz-attempts/${attemptId}/submit`, data),
   getAttemptResults: (attemptId) => API.get(`/quiz-attempts/${attemptId}/results`),
   getQuizHistory: (quizId) => API.get(`/quiz-attempts/quiz/${quizId}/history`),
@@ -147,6 +151,8 @@ export const resultAPI = {
   getUserProgress: (params) => API.get('/results/user/progress', { params }),
   exportQuizResults: (quizId, format = 'xlsx') => API.get(`/results/quizzes/${quizId}/export?format=${format}`, { responseType: 'blob' }),
   exportLeaderboard: (classId, format = 'xlsx') => API.get(`/results/leaderboard/classes/${classId}/export?format=${format}`, { responseType: 'blob' }),
+  getAttemptForGrading: (attemptId) => API.get(`/results/attempts/${attemptId}`),
+  gradeAttempt: (attemptId, grades) => API.put(`/results/attempts/${attemptId}/grade`, { grades }),
 };
 
 // Questions (Teacher)

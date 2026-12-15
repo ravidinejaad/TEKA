@@ -34,7 +34,6 @@ export default function TeacherDashboard() {
   });
 
   const [recentActivity, setRecentActivity] = useState([]);
-  const [activityFilter, setActivityFilter] = useState('all');
   const [quizStats, setQuizStats] = useState([]);
   const [studentAverages, setStudentAverages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -126,10 +125,7 @@ export default function TeacherDashboard() {
     }
   };
 
-  const filteredActivities = recentActivity.filter((item) => {
-    if (activityFilter === 'all') return true;
-    return item.type === activityFilter;
-  });
+  const filteredActivities = recentActivity;
 
   if (loading) {
     return (
@@ -323,27 +319,6 @@ export default function TeacherDashboard() {
             </h2>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                {[
-                  { key: 'all', label: 'Semua' },
-                  { key: 'quiz', label: 'Kuis' },
-                  { key: 'join', label: 'Siswa Masuk' },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActivityFilter(tab.key)}
-                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                      activityFilter === tab.key
-                        ? 'bg-white text-purple-700 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
               <Button
                 variant="outline"
                 size="sm"

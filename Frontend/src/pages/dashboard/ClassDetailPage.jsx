@@ -1,7 +1,6 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../hooks/useApi';
-import { useClassMembersMonitor } from '../../hooks/useClassMembersMonitor';
 import { quizAPI, classAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -37,25 +36,6 @@ export default function ClassDetailPage() {
     () => quizAPI.getByClass(classId),
     [classId]
   );
-
-  const handleNewMembers = useCallback((added) => {
-    if (added.length === 1) {
-      toast.success(`${added[0].nama || 'Siswa baru'} baru saja bergabung ke kelas!`);
-    } else if (added.length > 1) {
-      toast.success(`${added.length} siswa baru bergabung ke kelas!`);
-    }
-  }, []);
-
-  const {
-    members,
-    totalMembers,
-    loading: loadingMembers,
-    isNewMember,
-  } = useClassMembersMonitor(classId, {
-    intervalMs: 8000,
-    enabled: Boolean(classId),
-    onNewMembers: handleNewMembers,
-  });
 
   const classInfo = classData?.class || classData?.data || classData;
   const quizzes = Array.isArray(quizzesData) 
@@ -193,7 +173,7 @@ export default function ClassDetailPage() {
               <Users className="w-5 h-5" />
               <div>
                 <div className="font-bold">
-                  {totalMembers || classInfo.total_members || classInfo.jumlah_anggota || 0}
+                  {classInfo.total_members ?? classInfo.jumlah_anggota ?? 0}
                 </div>
                 <div className="text-purple-200 text-xs">Siswa</div>
               </div>
@@ -309,71 +289,6 @@ export default function ClassDetailPage() {
             <p className="text-sm text-slate-500">
               Guru belum membuat kuis untuk kelas ini.
             </p>
-          </div>
-        )}
-      </div>
-
-      {/* Siswa Masuk / Anggota Kelas Section */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Users className="w-5 h-5 text-purple-600" />
-              <span>Siswa di Kelas ({totalMembers || members.length})</span>
-            </h2>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Live
-            </span>
-          </div>
-          {classInfo.nama_pengajar && (
-            <span className="text-xs text-slate-500">
-              Pengajar: <strong className="text-slate-700">{classInfo.nama_pengajar}</strong>
-            </span>
-          )}
-        </div>
-
-        {loadingMembers ? (
-          <p className="text-sm text-slate-500 py-4">Memuat daftar siswa...</p>
-        ) : members.length === 0 ? (
-          <p className="text-sm text-slate-500 py-4">Belum ada siswa lain yang bergabung.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {members.map((member) => {
-              const joinedDate = member.tanggal_gabung || member.tanggal_bergabung;
-              const isNew = isNewMember(member);
-              return (
-                <div
-                  key={member.id_anggota || member.id_user}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                    isNew
-                      ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-200'
-                      : 'bg-slate-50/70 border-slate-200'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-sm shrink-0">
-                    {(member.nama || '?')[0].toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-semibold text-slate-900 truncate">
-                        {member.nama || 'Siswa'}
-                      </p>
-                      {isNew && (
-                        <Badge variant="success" size="sm">
-                          Baru Masuk
-                        </Badge>
-                      )}
-                    </div>
-                    {joinedDate && (
-                      <p className="text-[11px] text-slate-500">
-                        Masuk: {formatDate(joinedDate)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
       </div>

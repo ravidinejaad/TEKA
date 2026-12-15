@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet, Navigate, useNavigate } from 'react-router-dom';
+import { Outlet, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { notificationAPI } from '../../utils/api';
@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTrigger } from '../ui/Sheet';
 export default function DashboardShell() {
   const { user, isAuthenticated, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -19,12 +20,16 @@ export default function DashboardShell() {
     notificationAPI
       .getUnreadCount()
       .then((res) => {
-        if (res?.data?.unread_count !== undefined) {
-          setUnreadCount(res.data.unread_count);
-        }
+        const count =
+          res?.data?.unread_count ??
+          res?.data?.count ??
+          res?.unread_count ??
+          res?.count ??
+          0;
+        setUnreadCount(Number(count) || 0);
       })
       .catch(() => {});
-  }, [isAuthenticated]);
+  }, [isAuthenticated, location.pathname]);
 
   if (loading) {
     return <Loader fullScreen text="Memuat sesi akun..." />;

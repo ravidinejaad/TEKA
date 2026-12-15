@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { resultAPI, quizAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
+import Modal from '../../components/ui/Modal';
 import { toast } from '../../components/ui/Toast';
 import {
   ArrowLeft,
@@ -10,11 +11,13 @@ import {
   Trophy,
   TrendingUp,
   Award,
-  Download,
   RefreshCw,
   FileSpreadsheet,
   FileText,
   BarChart3,
+  ClipboardCheck,
+  Clock,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function TeacherQuizResultsPage() {
@@ -26,6 +29,12 @@ export default function TeacherQuizResultsPage() {
   const [results, setResults] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [exporting, setExporting] = useState(false);
+
+  const [gradingModalOpen, setGradingModalOpen] = useState(false);
+  const [loadingAttempt, setLoadingAttempt] = useState(false);
+  const [savingGrades, setSavingGrades] = useState(false);
+  const [gradingDetail, setGradingDetail] = useState(null);
+  const [gradeInputs, setGradeInputs] = useState({});
 
   useEffect(() => {
     if (quizId) {
@@ -81,6 +90,51 @@ export default function TeacherQuizResultsPage() {
     if (num >= 60) return 'bg-blue-100 text-blue-700';
     if (num >= 40) return 'bg-amber-100 text-amber-700';
     return 'bg-rose-100 text-rose-700';
+  };
+
+  const handleOpenGrading = async (attemptRow) => {
+    setGradingModalOpen(true);
+    setLoadingAttempt(true);
+    setGradingDetail(null);
+    setGradeInputs({});
+    try {
+      const res = await resultAPI.getAttemptForGrading(attemptRow.id_percobaan);
+      const data = res?.data || res;
+      setGradingDetail(data);
+      const initialGrades = {};
+      (data?.questions || []).forEach((q) => {
+        initialGrades[q.id_soal] = q.poin !== null && q.poin !== undefined ? String(q.poin) : '0';
+      });
+      setGradeInputs(initialGrades);
+    } catch (err) {
+      toast.error(err.message || 'Gagal memuat detail jawaban siswa');
+      setGradingModalOpen(false);
+    } finally {
+      setLoadingAttempt(false);
+    }
+  };
+
+  const handleSaveGrades = async (e) => {
+    e.preventDefault();
+    if (!gradingDetail?.attempt?.id_percobaan) return;
+
+    setSavingGrades(true);
+    try {
+      const grades = (gradingDetail.questions || [])
+        .filter((q) => q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat')
+        .map((q) => ({
+          id_soal: q.id_soal,
+          poin: parseFloat(gradeInputs[q.id_soal] || 0) || 0,
+        }));
+      await resultAPI.gradeAttempt(gradingDetail.attempt.id_percobaan, grades);
+      toast.success('Nilai siswa berhasil disimpan!');
+      setGradingModalOpen(false);
+      fetchAll();
+    } catch (err) {
+      toast.error(err.message || 'Gagal menyimpan nilai siswa');
+    } finally {
+      setSavingGrades(false);
+    }
   };
 
   if (loading) {
@@ -211,30 +265,58 @@ export default function TeacherQuizResultsPage() {
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Peringkat</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Nama Siswa</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Email</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Benar / Total</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Status</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Waktu Kirim</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Nilai</th>
+                  <th className="px-6 py-3 text-right text-xs font-semibold text-slate-600 uppercase">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {results.map((r, idx) => (
-                  <tr key={r.id_percobaan} className="hover:bg-slate-50">
-                    <td className="px-6 py-4 text-sm font-bold text-slate-700">#{idx + 1}</td>
-                    <td className="px-6 py-4 text-sm font-semibold text-slate-900">{r.nama}</td>
-                    <td className="px-6 py-4 text-sm text-slate-500">{r.email}</td>
-                    <td className="px-6 py-4 text-sm text-slate-700">
-                      {r.correct_answers || 0} / {r.total_questions || 0}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-500">
-                      {r.waktu_kirim ? new Date(r.waktu_kirim).toLocaleString('id-ID') : '-'}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${getScoreBadgeColor(r.skor)}`}>
-                        {Math.round(Number(r.skor || 0))}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {results.map((r, idx) => {
+                  const awaiting = r.status === 'submitted' || r.skor === null || r.skor === undefined;
+                  return (
+                    <tr key={r.id_percobaan} className="hover:bg-slate-50">
+                      <td className="px-6 py-4 text-sm font-bold text-slate-700">#{idx + 1}</td>
+                      <td className="px-6 py-4 text-sm font-semibold text-slate-900">{r.nama}</td>
+                      <td className="px-6 py-4 text-sm text-slate-500">{r.email}</td>
+                      <td className="px-6 py-4">
+                        {awaiting ? (
+                          <Badge variant="warning" size="sm">
+                            <Clock className="w-3 h-3 mr-1" />
+                            Menunggu Nilai
+                          </Badge>
+                        ) : (
+                          <Badge variant="success" size="sm">
+                            <CheckCircle2 className="w-3 h-3 mr-1" />
+                            Dinilai
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-500">
+                        {r.waktu_kirim ? new Date(r.waktu_kirim).toLocaleString('id-ID') : '-'}
+                      </td>
+                      <td className="px-6 py-4">
+                        {awaiting ? (
+                          <span className="text-xs font-semibold text-amber-700">Belum dinilai</span>
+                        ) : (
+                          <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${getScoreBadgeColor(r.skor)}`}>
+                            {Math.round(Number(r.skor || 0))}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <Button
+                          variant={awaiting ? 'primary' : 'outline'}
+                          size="sm"
+                          icon={ClipboardCheck}
+                          onClick={() => handleOpenGrading(r)}
+                        >
+                          {awaiting ? 'Nilai Sekarang' : 'Periksa'}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -279,6 +361,105 @@ export default function TeacherQuizResultsPage() {
           </div>
         </div>
       )}
+
+      {/* Essay & Answer Grading Modal */}
+      <Modal
+        isOpen={gradingModalOpen}
+        onClose={() => setGradingModalOpen(false)}
+        title={`Pemeriksaan Jawaban${gradingDetail?.attempt?.nama_siswa ? ` - ${gradingDetail.attempt.nama_siswa}` : ''}`}
+        size="2xl"
+      >
+        {loadingAttempt ? (
+          <div className="py-10 text-center text-sm text-slate-500">Memuat jawaban siswa...</div>
+        ) : gradingDetail ? (
+          <form onSubmit={handleSaveGrades} className="space-y-4">
+            <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-1">
+              {(gradingDetail.questions || []).map((q, idx) => {
+                const isEssay = q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat';
+                const maxBobot = Number(q.bobot || 1);
+                return (
+                  <div
+                    key={q.id_soal}
+                    className={`p-4 rounded-xl border ${
+                      isEssay ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-purple-700 text-sm">#{idx + 1}</span>
+                        <Badge variant={isEssay ? 'warning' : 'info'} size="sm">
+                          {isEssay ? 'Essai' : q.jenis_soal}
+                        </Badge>
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500">Bobot Maks: {maxBobot}</span>
+                    </div>
+
+                    <p className="text-sm font-semibold text-slate-900 mb-3">{q.pertanyaan}</p>
+
+                    <div className="bg-white rounded-lg border border-slate-200 p-3 mb-3">
+                      <p className="text-xs font-semibold text-slate-500 mb-1">Jawaban Siswa:</p>
+                      <p className="text-sm text-slate-800 whitespace-pre-wrap">
+                        {q.jawaban ? String(q.jawaban) : <span className="italic text-slate-400">(Tidak dijawab)</span>}
+                      </p>
+                    </div>
+
+                    {q.kunci_jawaban && q.kunci_jawaban !== '-' && (
+                      <p className="text-xs text-slate-500 mb-3">
+                        Referensi/Kunci: <strong className="text-slate-700">{q.kunci_jawaban}</strong>
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70">
+                      {isEssay ? (
+                        <>
+                          <label className="text-xs font-bold text-slate-700">
+                            Poin Essai (0 - {maxBobot}):
+                          </label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min={0}
+                            max={maxBobot}
+                            value={gradeInputs[q.id_soal] ?? '0'}
+                            onChange={(e) =>
+                              setGradeInputs({ ...gradeInputs, [q.id_soal]: e.target.value })
+                            }
+                            className="w-28 px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-bold text-right bg-white focus:ring-2 focus:ring-purple-500"
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs font-semibold text-slate-500">
+                            Nilai Otomatis Tetap (Tidak Dapat Diubah)
+                          </span>
+                          <span
+                            className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                              q.is_benar
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-rose-100 text-rose-700'
+                            }`}
+                          >
+                            {q.is_benar ? 'Benar' : 'Salah'} ({Number(q.poin || 0)} / {maxBobot} poin)
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+              <Button variant="outline" size="md" onClick={() => setGradingModalOpen(false)}>
+                Batal
+              </Button>
+              <Button variant="primary" size="md" type="submit" isLoading={savingGrades}>
+                Simpan Nilai Akhir
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Modal>
     </div>
   );
 }

@@ -18,12 +18,9 @@ export default function Footer() {
               <span className="font-bold text-lg text-slate-900 tracking-tight">TEKA Quiz</span>
             </div>
             <p className="text-sm text-slate-500 max-w-sm leading-relaxed">
-              Platform kuis interaktif anti-slop yang cepat, menyenangkan, dan berorientasi pada
-              pembelajaran nyata untuk siswa & guru modern.
+              Platform kuis interaktif yang cepat, menyenangkan, dan berorientasi pada
+              pembelajaran nyata untuk pelajar &amp; pengajar modern.
             </p>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span>Dibangun dengan React + Vite + Tailwind CSS</span>
-            </div>
           </div>
 
           {/* Quick Links */}
@@ -52,8 +49,8 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold text-slate-900 text-sm mb-3">Tentang</h4>
             <ul className="space-y-2 text-sm text-slate-500">
-              <li>Teka Learning Platform</li>
-              <li>Versi 1.0.0 Production Ready</li>
+              <li>TEKA Learning Platform</li>
+              <li>Versi 1.0.0</li>
               <li className="pt-2 text-xs text-purple-600 font-medium flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Interaktif & Responsif</span>
@@ -64,10 +61,6 @@ export default function Footer() {
 
         <div className="pt-8 mt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
           <p>© {new Date().getFullYear()} TEKA. Seluruh hak cipta dilindungi undang-undang.</p>
-          <p className="flex items-center gap-1">
-            Dibuat dengan <Heart className="w-3 h-3 text-rose-500 fill-rose-500" /> untuk pendidikan
-            Indonesia
-          </p>
         </div>
       </div>
     </footer>

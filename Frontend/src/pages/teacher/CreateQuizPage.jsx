@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { teacherAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -45,6 +45,7 @@ export default function CreateQuizPage() {
     kode_akses: '',
     acak_soal: false,
     acak_opsi: false,
+    batas_keluar: 3,
   });
 
   const [questions, setQuestions] = useState([]);
@@ -131,11 +132,6 @@ export default function CreateQuizPage() {
         toast.error('Kunci jawaban harus dipilih (benar/salah)');
         return;
       }
-    } else if (currentQuestion.jenis_soal === 'isian_singkat') {
-      if (!currentQuestion.kunci_jawaban || !currentQuestion.kunci_jawaban.trim()) {
-        toast.error('Kunci jawaban isian singkat wajib diisi agar bisa dinilai otomatis');
-        return;
-      }
     }
 
     if (editingQuestionIndex !== null) {
@@ -190,6 +186,12 @@ export default function CreateQuizPage() {
       // Create quiz with questions
       const payload = {
         ...quizData,
+        batas_keluar:
+          quizData.batas_keluar === null
+            ? null
+            : quizData.batas_keluar === '' || quizData.batas_keluar === undefined
+            ? 3
+            : Math.max(0, parseInt(quizData.batas_keluar, 10) || 0),
         id_kelas: targetClassId,
         questions: questions.map((q, index) => ({
           ...q,
@@ -402,6 +404,38 @@ export default function CreateQuizPage() {
                   />
                 </div>
               )}
+
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <label className="block text-sm font-semibold text-slate-700">
+                  Kesempatan Keluar / Pindah Tab
+                </label>
+                <label className="flex items-center gap-2.5 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={quizData.batas_keluar === null}
+                    onChange={(e) =>
+                      setQuizData({ ...quizData, batas_keluar: e.target.checked ? null : 3 })
+                    }
+                    className="w-4 h-4 text-purple-600 rounded"
+                  />
+                  <span>Bebas keluar / pindah tab (tanpa batas)</span>
+                </label>
+                {quizData.batas_keluar !== null && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={quizData.batas_keluar}
+                      onChange={(e) => setQuizData({ ...quizData, batas_keluar: e.target.value })}
+                      className="w-32 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-semibold"
+                    />
+                    <p className="text-xs text-slate-500">
+                      Maksimal kesempatan keluar sebelum nilai otomatis menjadi 0 (0 = tidak boleh keluar sama sekali, 3 = boleh keluar 3x, ke-4 nilai 0).
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -449,10 +483,10 @@ export default function CreateQuizPage() {
                         <span className="font-bold text-purple-600">#{index + 1}</span>
                         <Badge variant={
                           q.jenis_soal === 'pilihan_ganda' ? 'info' :
-                          q.jenis_soal === 'isian_singkat' ? 'warning' : 'success'
+                          (q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat') ? 'warning' : 'success'
                         }>
                           {q.jenis_soal === 'pilihan_ganda' ? 'Pilihan Ganda' :
-                           q.jenis_soal === 'isian_singkat' ? 'Isian Singkat (Esai Singkat)' : 'Benar/Salah'}
+                           (q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat') ? 'Essai' : 'Benar/Salah'}
                         </Badge>
                         <span className="text-sm text-slate-600">Bobot: {q.bobot}</span>
                       </div>
@@ -474,11 +508,9 @@ export default function CreateQuizPage() {
                           </span>
                         </div>
                       )}
-                      {q.jenis_soal === 'isian_singkat' && (
-                        <div className="text-sm">
-                          <span className="text-green-600 font-semibold">
-                            Kunci Jawaban: {q.kunci_jawaban} 
-                          </span>
+                      {(q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat') && (
+                        <div className="text-sm text-amber-700 font-medium">
+                          Dinilai manual oleh pengajar{q.kunci_jawaban && q.kunci_jawaban !== '-' ? ` (Referensi: ${q.kunci_jawaban})` : ''}
                         </div>
                       )}
                     </div>
@@ -563,7 +595,7 @@ export default function CreateQuizPage() {
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
               >
                 <option value="pilihan_ganda">Pilihan Ganda</option>
-                <option value="isian_singkat">Isian Singkat (Esai Singkat)</option>
+                <option value="essai">Essai</option>
                 <option value="benar_salah">Benar/Salah</option>
               </select>
             </div>
@@ -653,23 +685,22 @@ export default function CreateQuizPage() {
               </div>
             )}
 
-            {/* Isian Singkat */}
-            {currentQuestion.jenis_soal === 'isian_singkat' && (
+            {/* Essai */}
+            {(currentQuestion.jenis_soal === 'essai' || currentQuestion.jenis_soal === 'isian_singkat') && (
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-slate-700">
-                  Kunci Jawaban Singkat *
+                  Panduan / Referensi Jawaban (Opsional)
                 </label>
-                <input
-                  type="text"
-                  value={currentQuestion.kunci_jawaban}
+                <textarea
+                  rows={3}
+                  value={currentQuestion.kunci_jawaban === '-' ? '' : currentQuestion.kunci_jawaban}
                   onChange={(e) => setCurrentQuestion({ ...currentQuestion, kunci_jawaban: e.target.value })}
-                  placeholder="Contoh: Jakarta (jawaban harus sesuai kunci)"
+                  placeholder="Catatan panduan penilaian untuk pengajar (opsional)"
                   className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-                  required
                 />
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                   <p className="text-xs text-amber-800">
-                     Soal Isian Singkat dinilai otomatis. Pastikan kunci jawaban singkat, jelas, dan sesuai dengan jawaban yang diharapkan dari siswa.
+                    Soal Essai akan diperiksa dan dinilai langsung oleh pengajar. Nilai akhir siswa tidak langsung keluar sebelum pengajar selesai menilai.
                   </p>
                 </div>
               </div>

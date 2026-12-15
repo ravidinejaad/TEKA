@@ -156,8 +156,11 @@ export default function HistoryPage() {
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="divide-y divide-slate-100">
             {history.map((attempt) => {
-              const score = Number(attempt.skor) || 0;
-              const scoreBadge = getScoreBadge(score);
+              const awaiting = attempt.status === 'submitted' || attempt.skor === null || attempt.skor === undefined;
+              const score = awaiting ? 0 : (Number(attempt.skor) || 0);
+              const scoreBadge = awaiting
+                ? { bg: 'bg-amber-100', text: 'text-amber-700', label: 'Menunggu Nilai' }
+                : getScoreBadge(score);
               const totalQuestions = Number(attempt.total_questions) || 0;
               const correctAnswers = Number(attempt.correct_answers) || 0;
 
@@ -218,7 +221,9 @@ export default function HistoryPage() {
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold ${scoreBadge.bg} ${scoreBadge.text}`}
                         >
                           <Award className="w-5 h-5" />
-                          <span className="text-2xl">{Math.round(score)}</span>
+                          <span className={awaiting ? 'text-sm' : 'text-2xl'}>
+                            {awaiting ? 'Menunggu Nilai' : Math.round(score)}
+                          </span>
                         </div>
                         <div className="mt-2 w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
                           <div

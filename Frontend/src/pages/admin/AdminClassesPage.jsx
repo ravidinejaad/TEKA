@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { GraduationCap, Search, Users, Plus, Edit2, Trash2 } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
-import { adminAPI, categoryAPI } from '../../utils/api';
+import { adminAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { toast } from '../../components/ui/Toast';
@@ -19,7 +19,6 @@ export default function AdminClassesPage() {
     deskripsi: '',
     kode_kelas: '',
     id_pengajar: '',
-    id_kategori: '',
   });
 
   const { data: classesData, loading, refetch } = useApi(
@@ -31,8 +30,6 @@ export default function AdminClassesPage() {
     () => adminAPI.getAllUsers({ role: 'teacher' }),
     []
   );
-
-  const { data: categoriesData } = useApi(() => categoryAPI.getAll({ limit: 50 }), []);
 
   const { data: membersData, loading: loadingMembers } = useApi(
     () => (selectedClass ? adminAPI.getClassMembers(selectedClass.id) : Promise.resolve({ data: [] })),
@@ -46,9 +43,6 @@ export default function AdminClassesPage() {
   const teachers = Array.isArray(teachersData)
     ? teachersData
     : teachersData?.data || [];
-  const categories = Array.isArray(categoriesData)
-    ? categoriesData
-    : categoriesData?.data?.categories || categoriesData?.categories || [];
   const members = Array.isArray(membersData)
     ? membersData
     : membersData?.data || [];
@@ -65,7 +59,6 @@ export default function AdminClassesPage() {
       deskripsi: '',
       kode_kelas: '',
       id_pengajar: teachers[0]?.id ? String(teachers[0].id) : '',
-      id_kategori: categories[0]?.id_kategori ? String(categories[0].id_kategori) : '',
     });
     setShowFormModal(true);
   };
@@ -77,7 +70,6 @@ export default function AdminClassesPage() {
       deskripsi: cls.description || '',
       kode_kelas: cls.code || '',
       id_pengajar: cls.teacherId ? String(cls.teacherId) : '',
-      id_kategori: cls.categoryId ? String(cls.categoryId) : '',
     });
     setShowFormModal(true);
   };
@@ -96,7 +88,6 @@ export default function AdminClassesPage() {
         deskripsi: formData.deskripsi.trim() || null,
         kode_kelas: formData.kode_kelas.trim().toUpperCase() || undefined,
         id_pengajar: parseInt(formData.id_pengajar, 10),
-        id_kategori: formData.id_kategori ? parseInt(formData.id_kategori, 10) : null,
       };
 
       if (editingClass) {
@@ -275,33 +266,16 @@ export default function AdminClassesPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Kategori</label>
-              <select
-                value={formData.id_kategori}
-                onChange={(e) => setFormData({ ...formData, id_kategori: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
-              >
-                <option value="">-- Pilih Kategori --</option>
-                {categories.map((cat) => (
-                  <option key={cat.id_kategori} value={cat.id_kategori}>
-                    {cat.nama_kategori}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Kode Kelas</label>
-              <input
-                type="text"
-                value={formData.kode_kelas}
-                onChange={(e) => setFormData({ ...formData, kode_kelas: e.target.value.toUpperCase() })}
-                placeholder="Auto jika kosong"
-                maxLength={10}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono uppercase"
-              />
-            </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Kode Kelas</label>
+            <input
+              type="text"
+              value={formData.kode_kelas}
+              onChange={(e) => setFormData({ ...formData, kode_kelas: e.target.value.toUpperCase() })}
+              placeholder="Auto jika kosong"
+              maxLength={10}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono uppercase"
+            />
           </div>
 
           <div>

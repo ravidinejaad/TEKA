@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   CheckCircle,
@@ -83,10 +83,11 @@ export default function QuizResultPage() {
     );
   }
 
-  const score = result.skor || 0;
+  const awaitingGrading = Boolean(result.awaiting_grading || result.status === 'submitted');
+  const score = awaitingGrading ? 0 : Number(result.skor || 0);
   const totalQuestions = result.total_questions || 0;
-  const correctAnswers = result.total_correct || 0;
-  const wrongAnswers = totalQuestions - correctAnswers;
+  const correctAnswers = awaitingGrading ? 0 : (result.total_correct || 0);
+  const wrongAnswers = awaitingGrading ? 0 : (totalQuestions - correctAnswers);
   
   // Calculate duration in seconds
   const waktuMulai = new Date(result.waktu_mulai);
@@ -116,16 +117,32 @@ export default function QuizResultPage() {
       <div className="max-w-2xl w-full bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-8 space-y-8">
         {/* Score Display */}
         <div className="text-center">
-          <div
-            className={`inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br ${getScoreColor(
-              score
-            )} text-white mb-4 shadow-lg`}
-          >
-            <span className="text-4xl font-bold">{score.toFixed(0)}</span>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-            {getScoreMessage(score)}
-          </h1>
+          {awaitingGrading ? (
+            <div className="py-4 space-y-3">
+              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 text-amber-800 text-sm font-bold">
+                Menunggu Penilaian Pengajar
+              </span>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                Jawaban Berhasil Dikirim
+              </h1>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Jawaban essai Anda sedang menunggu pemeriksaan pengajar. Nilai akan muncul setelah dinilai.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div
+                className={`inline-flex items-center justify-center w-32 h-32 rounded-full bg-gradient-to-br ${getScoreColor(
+                  score
+                )} text-white mb-4 shadow-lg`}
+              >
+                <span className="text-4xl font-bold">{score.toFixed(0)}</span>
+              </div>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                {getScoreMessage(score)}
+              </h1>
+            </>
+          )}
           <p className="text-xl font-semibold text-purple-600 dark:text-purple-400 mb-1">
             {judul_kuis}
           </p>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { notificationAPI } from '../../utils/api';
 import { getInitials } from '../../utils/helpers';
@@ -18,21 +18,25 @@ import {
 export default function Sidebar({ onCloseMobile }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const isTeacher = user?.role === 'teacher';
   const isAdmin = user?.role === 'admin';
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    // Fetch unread notification count
     notificationAPI
       .getUnreadCount()
       .then((res) => {
-        if (res?.data?.unread_count !== undefined) {
-          setUnreadCount(res.data.unread_count);
-        }
+        const count =
+          res?.data?.unread_count ??
+          res?.data?.count ??
+          res?.unread_count ??
+          res?.count ??
+          0;
+        setUnreadCount(Number(count) || 0);
       })
       .catch(() => {});
-  }, []);
+  }, [location.pathname]);
 
   // Different menu items based on role
   const getNavItems = () => {

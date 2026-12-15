@@ -16,6 +16,8 @@ import AdminLayout from './components/layout/AdminLayout';
 import LandingPage from './pages/public/LandingPage';
 import LoginPage from './pages/public/LoginPage';
 import RegisterPage from './pages/public/RegisterPage';
+import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
+import ResetPasswordPage from './pages/public/ResetPasswordPage';
 import QuizPlayPage from './pages/public/QuizPlayPage';
 import QuizResultPage from './pages/public/QuizResultPage';
 import QuizzesPage from './pages/public/QuizzesPage';
@@ -44,13 +46,9 @@ import ManageStudentsPage from './pages/teacher/ManageStudentsPage';
 import TeacherQuizzesPage from './pages/teacher/TeacherQuizzesPage';
 import TeacherQuestionsPage from './pages/teacher/TeacherQuestionsPage';
 import TeacherQuizResultsPage from './pages/teacher/TeacherQuizResultsPage';
-import TestAPIPage from './pages/teacher/TestAPIPage';
 
 // Shared Pages
 import NotificationsPage from './pages/NotificationsPage';
-
-// Debug Page
-import DebugPage from './pages/DebugPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -81,10 +79,9 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             
-            {/* Debug Route - Accessible when logged in */}
-            <Route path="/debug" element={<DebugPage />} />
-
             {/* Notifications - Accessible for all authenticated users */}
             <Route 
               path="/notifications" 
@@ -172,7 +169,6 @@ export default function App() {
               <Route path="classes" element={<TeacherClassesPage />} />
               <Route path="quizzes" element={<TeacherQuizzesPage />} />
               <Route path="questions" element={<TeacherQuestionsPage />} />
-              <Route path="test-api" element={<TestAPIPage />} />
               <Route path="class-detail" element={<TeacherClassDetailPage />} />
               <Route path="quiz/create" element={<CreateQuizPage />} />
               <Route path="quiz/edit/:id" element={<EditQuizPage />} />

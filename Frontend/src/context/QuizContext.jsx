@@ -26,13 +26,26 @@ export function QuizProvider({ children }) {
     }
   }, []);
 
+  // Compute client-side deadline timestamp anchored to server remaining_seconds when available
+  const resolveDeadlineMs = (data) => {
+    if (typeof data?.remaining_seconds === 'number') {
+      return Date.now() + Math.max(0, data.remaining_seconds) * 1000;
+    }
+    if (data?.client_deadline) {
+      return Number(data.client_deadline);
+    }
+    if (data?.waktu_batas) {
+      return new Date(data.waktu_batas).getTime();
+    }
+    return 0;
+  };
+
   // Restore or manage countdown timer
   useEffect(() => {
-    if (attempt?.waktu_batas) {
+    const deadlineMs = resolveDeadlineMs(attempt);
+    if (deadlineMs > 0) {
       const calculateRemaining = () => {
-        const end = new Date(attempt.waktu_batas).getTime();
-        const now = new Date().getTime();
-        return Math.max(0, Math.floor((end - now) / 1000));
+        return Math.max(0, Math.floor((deadlineMs - Date.now()) / 1000));
       };
 
       setTimeLeft(calculateRemaining());
@@ -48,7 +61,7 @@ export function QuizProvider({ children }) {
 
       return () => clearInterval(timerRef.current);
     }
-  }, [attempt?.waktu_batas]);
+  }, [attempt?.id_percobaan, attempt?.waktu_batas, attempt?.client_deadline]);
 
   const startQuiz = async (quizId, accessCode = null) => {
     setLoading(true);
@@ -63,44 +76,74 @@ export function QuizProvider({ children }) {
       if (!attemptData?.id_percobaan) {
         throw new Error(res?.message || 'Gagal memulai kuis. Respons tidak valid dari server.');
       }
-      
-      let questions = attemptData.questions || attemptData.soal || [];
-      
-      // Shuffle questions if randomization is enabled (do it once on client side)
-      if (attemptData.acak_soal === 1 || attemptData.acak_soal === true) {
-        console.log('Shuffling questions on client...');
-        questions = shuffleArray(questions);
+
+      const prevSaved = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
+      const isResumingSameOrder =
+        prevSaved &&
+        String(prevSaved.id_percobaan) === String(attemptData.id_percobaan) &&
+        Array.isArray(prevSaved.questions) &&
+        prevSaved.questions.length > 0;
+
+      let loadedQuestions = isResumingSameOrder
+        ? prevSaved.questions
+        : (attemptData.questions || attemptData.soal || []);
+
+      if (!isResumingSameOrder) {
+        if (attemptData.acak_soal === 1 || attemptData.acak_soal === true) {
+          loadedQuestions = shuffleArray(loadedQuestions);
+        }
+        if (attemptData.acak_opsi === 1 || attemptData.acak_opsi === true) {
+          loadedQuestions = loadedQuestions.map((q) => {
+            if (q.options && q.options.length > 1) {
+              return { ...q, options: shuffleArray(q.options) };
+            }
+            return q;
+          });
+        }
       }
-      
-      // Shuffle options if randomization is enabled
-      if (attemptData.acak_opsi === 1 || attemptData.acak_opsi === true) {
-        console.log('Shuffling options on client...');
-        questions = questions.map(q => {
-          if (q.options && q.options.length > 1) {
-            return { ...q, options: shuffleArray(q.options) };
-          }
-          return q;
-        });
-      }
-      
-      setAttempt(attemptData);
-      setQuestions(questions);
+
+      // Restore any saved answers from backend (for resumed attempts)
+      const savedAnswers = {};
+      (attemptData.questions || attemptData.soal || []).forEach((q) => {
+        if (q.student_answer !== null && q.student_answer !== undefined && q.student_answer !== '') {
+          savedAnswers[q.id_soal] = q.student_answer;
+        }
+      });
+
+      const clientDeadline = resolveDeadlineMs(attemptData);
+      const normalizedAttempt = {
+        ...attemptData,
+        batas_keluar:
+          attemptData.batas_keluar === null
+            ? null
+            : attemptData.batas_keluar !== undefined
+            ? Number(attemptData.batas_keluar)
+            : 3,
+        jumlah_keluar: Number(attemptData.jumlah_keluar || 0),
+        client_deadline: clientDeadline,
+      };
+
+      setAttempt(normalizedAttempt);
+      setQuestions(loadedQuestions);
       setCurrentIndex(0);
-      setAnswers({});
+      setAnswers(savedAnswers);
       setFlagged([]);
-      
-      // Save to localStorage including shuffled questions order
+
       storage.set(STORAGE_KEYS.QUIZ_STATE, {
         id_percobaan: attemptData.id_percobaan,
         id_kuis: attemptData.id_kuis,
         waktu_mulai: attemptData.waktu_mulai,
         waktu_batas: attemptData.waktu_batas,
+        remaining_seconds: attemptData.remaining_seconds,
+        client_deadline: clientDeadline,
         durasi_menit: attemptData.durasi_menit,
+        batas_keluar: normalizedAttempt.batas_keluar,
+        jumlah_keluar: normalizedAttempt.jumlah_keluar,
         status: attemptData.status || 'ongoing',
-        questions: questions // Store shuffled questions
+        questions: loadedQuestions,
       });
-      
-      return attemptData;
+
+      return normalizedAttempt;
     } finally {
       setLoading(false);
     }
@@ -119,65 +162,64 @@ export function QuizProvider({ children }) {
   const loadAttempt = async (attemptId) => {
     setLoading(true);
     try {
-      // First, check if we have shuffled questions in localStorage
-      const savedState = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
-      if (savedState && String(savedState.id_percobaan) === String(attemptId) && savedState.questions) {
-        console.log('Loading shuffled questions from localStorage');
-        setQuestions(savedState.questions);
-        setAttempt(savedState);
-        
-        // Still fetch from backend to get latest answers
-        const res = await quizAPI.getAttempt(attemptId);
-        const data = res?.data || res;
-        if (!data?.id_percobaan) {
-          throw new Error('Sesi kuis tidak valid atau sudah berakhir.');
-        }
-        
-        // Load saved answers from backend
-        const savedAnswers = {};
-        const backendQuestions = data.questions || data.soal || [];
-        backendQuestions.forEach((q) => {
-          if (q.student_answer !== null && q.student_answer !== undefined) {
-            savedAnswers[q.id_soal] = q.student_answer;
-          }
-        });
-        setAnswers(savedAnswers);
-        
-        return data;
-      }
-      
-      // If no localStorage, fetch from backend
       const res = await quizAPI.getAttempt(attemptId);
       const data = res?.data || res;
       if (!data?.id_percobaan) {
         throw new Error('Sesi kuis tidak valid atau sudah berakhir.');
       }
-      setAttempt(data);
-      
-      // Load questions from backend
-      const questions = data.questions || data.soal || [];
-      setQuestions(questions);
-      
-      // Load saved answers from backend (for continue/resume attempt)
+
+      const savedState = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
+      const hasSavedOrder =
+        savedState &&
+        String(savedState.id_percobaan) === String(attemptId) &&
+        Array.isArray(savedState.questions) &&
+        savedState.questions.length > 0;
+
+      const backendQuestions = data.questions || data.soal || [];
+      const activeQuestions = hasSavedOrder ? savedState.questions : backendQuestions;
+
       const savedAnswers = {};
-      questions.forEach((q) => {
-        if (q.student_answer !== null && q.student_answer !== undefined) {
+      backendQuestions.forEach((q) => {
+        if (q.student_answer !== null && q.student_answer !== undefined && q.student_answer !== '') {
           savedAnswers[q.id_soal] = q.student_answer;
         }
       });
+
+      const clientDeadline = resolveDeadlineMs(data);
+      const normalizedAttempt = {
+        ...data,
+        batas_keluar:
+          data.batas_keluar === null
+            ? null
+            : data.batas_keluar !== undefined
+            ? Number(data.batas_keluar)
+            : 3,
+        jumlah_keluar: Number(data.jumlah_keluar || 0),
+        client_deadline: clientDeadline,
+      };
+
+      setQuestions(activeQuestions);
+      setAttempt(normalizedAttempt);
       setAnswers(savedAnswers);
-      
-      // Save to localStorage including questions
+
       storage.set(STORAGE_KEYS.QUIZ_STATE, {
         id_percobaan: data.id_percobaan,
         id_kuis: data.id_kuis,
         waktu_mulai: data.waktu_mulai,
         waktu_batas: data.waktu_batas,
+        remaining_seconds: data.remaining_seconds,
+        client_deadline: clientDeadline,
         durasi_menit: data.durasi_menit,
+        batas_keluar: normalizedAttempt.batas_keluar,
+        jumlah_keluar: normalizedAttempt.jumlah_keluar,
         status: data.status,
-        questions: questions
+        questions: activeQuestions,
       });
-      return data;
+
+      return normalizedAttempt;
+    } catch (err) {
+      storage.remove(STORAGE_KEYS.QUIZ_STATE);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -245,6 +287,17 @@ export function QuizProvider({ children }) {
     }
   };
 
+  const updateAttemptExitCount = (jumlahKeluar) => {
+    setAttempt((prev) => (prev ? { ...prev, jumlah_keluar: Number(jumlahKeluar || 0) } : prev));
+    const savedState = storage.get(STORAGE_KEYS.QUIZ_STATE, null);
+    if (savedState) {
+      storage.set(STORAGE_KEYS.QUIZ_STATE, {
+        ...savedState,
+        jumlah_keluar: Number(jumlahKeluar || 0),
+      });
+    }
+  };
+
   const resetQuizState = () => {
     storage.remove(STORAGE_KEYS.QUIZ_STATE);
     setAttempt(null);
@@ -273,6 +326,7 @@ export function QuizProvider({ children }) {
     prevQuestion,
     jumpToQuestion,
     submitQuiz,
+    updateAttemptExitCount,
     resetQuizState,
   };
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import classNames from 'classnames';
 import { Flag, CheckCircle2 } from 'lucide-react';
 
@@ -13,12 +13,15 @@ export default function QuestionCard({
 }) {
   const [essayText, setEssayText] = useState(selectedAnswer || '');
 
+  useEffect(() => {
+    setEssayText(selectedAnswer || '');
+  }, [question?.id_soal, selectedAnswer]);
+
   if (!question) return null;
 
   // Check if question allows multiple answers
   const isMultipleChoice = question.jenis_soal === 'pilihan_ganda_multiple' || question.bisa_multiple_answer;
-  const isEssay = question.jenis_soal === 'essai';
-  const isShortAnswer = question.jenis_soal === 'isian_singkat';
+  const isEssay = question.jenis_soal === 'essai' || question.jenis_soal === 'isian_singkat';
 
   // Parse selected answers - could be array for multiple or single for single choice
   const selectedAnswers = useMemo(() => {
@@ -93,9 +96,8 @@ export default function QuestionCard({
           <span className="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
             {question.jenis_soal === 'pilihan_ganda' && 'Pilihan Ganda'}
             {question.jenis_soal === 'pilihan_ganda_multiple' && 'Pilihan Ganda (Bisa Pilih Lebih Dari 1)'}
-            {question.jenis_soal === 'essai' && 'Essai'}
+            {(question.jenis_soal === 'essai' || question.jenis_soal === 'isian_singkat') && 'Essai'}
             {question.jenis_soal === 'benar_salah' && 'Benar/Salah'}
-            {question.jenis_soal === 'isian_singkat' && 'Isian Singkat'}
           </span>
 
           {question.bobot && (
@@ -201,28 +203,12 @@ export default function QuestionCard({
           />
           <div className="flex justify-between items-center">
             <p className="text-xs text-slate-400">
-              * Jawaban essai akan dinilai oleh guru atau sistem otomatis
+              * Jawaban essai akan diperiksa dan dinilai langsung oleh pengajar
             </p>
-            <span className={`text-xs font-medium ${essayText.length >= 10 ? 'text-emerald-600' : 'text-slate-400'}`}>
+            <span className="text-xs font-medium text-slate-500">
               {essayText.length} karakter
             </span>
           </div>
-        </div>
-      )}
-
-      {/* Isian Singkat */}
-      {isShortAnswer && (
-        <div className="space-y-3">
-          <input
-            type="text"
-            value={selectedAnswer || ''}
-            onChange={(e) => onSelectAnswer(e.target.value)}
-            placeholder="Ketik jawaban singkat Anda..."
-            className="w-full rounded-xl border-2 border-slate-200 px-4 py-3.5 text-sm font-medium text-slate-800 focus:border-purple-600 focus:ring-2 focus:ring-purple-500/20 outline-none"
-          />
-          <p className="text-xs text-slate-400">
-            * Isian singkat: pastikan ejaan jawaban Anda tepat dan sesuai.
-          </p>
         </div>
       )}
     </div>

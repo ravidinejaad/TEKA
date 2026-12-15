@@ -29,7 +29,8 @@ export const ATTEMPT_STATUS = {
 
 export const QUESTION_TYPES = {
   MULTIPLE_CHOICE: 'pilihan_ganda',
-  SHORT_ANSWER: 'isian_singkat',
+  MULTIPLE_CHOICE_COMPLEX: 'pilihan_ganda_multiple',
+  ESSAY: 'essai',
   TRUE_FALSE: 'benar_salah',
 };
 

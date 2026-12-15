@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizAPI } from '../../utils/api';
 import Button from '../../components/ui/Button';
@@ -21,6 +21,7 @@ export default function EditQuizPage() {
     durasi_menit: 30,
     waktu_mulai: '',
     waktu_selesai: '',
+    status: 'draft',
     bisa_coba_ulang: false,
     tampilkan_jawaban: true,
     tampilkan_pembahasan: true,
@@ -28,6 +29,7 @@ export default function EditQuizPage() {
     kode_akses: '',
     acak_soal: false,
     acak_opsi: false,
+    batas_keluar: 3,
   });
 
   const [questions, setQuestions] = useState([]);
@@ -77,6 +79,7 @@ export default function EditQuizPage() {
         durasi_menit: q.durasi_menit || 30,
         waktu_mulai: toLocalDateInput(q.waktu_mulai),
         waktu_selesai: toLocalDateInput(q.waktu_selesai),
+        status: q.status || 'draft',
         bisa_coba_ulang: Boolean(q.bisa_coba_ulang),
         tampilkan_jawaban: Boolean(q.tampilkan_jawaban),
         tampilkan_pembahasan: Boolean(q.tampilkan_pembahasan),
@@ -84,6 +87,12 @@ export default function EditQuizPage() {
         kode_akses: q.kode_akses || '',
         acak_soal: Boolean(q.acak_soal),
         acak_opsi: Boolean(q.acak_opsi),
+        batas_keluar:
+          q.batas_keluar === null
+            ? null
+            : q.batas_keluar !== undefined
+            ? Number(q.batas_keluar)
+            : 3,
       });
 
       const normalizedQuestions = (q.questions || []).map((item) => ({
@@ -163,11 +172,6 @@ export default function EditQuizPage() {
         toast.error('Kunci jawaban Benar/Salah harus dipilih');
         return;
       }
-    } else if (currentQuestion.jenis_soal === 'isian_singkat') {
-      if (!currentQuestion.kunci_jawaban || !currentQuestion.kunci_jawaban.trim()) {
-        toast.error('Kunci jawaban isian singkat wajib diisi');
-        return;
-      }
     }
 
     if (editingQuestionIndex !== null) {
@@ -203,6 +207,12 @@ export default function EditQuizPage() {
       const payload = {
         ...quizData,
         durasi_menit: parseInt(quizData.durasi_menit, 10) || 30,
+        batas_keluar:
+          quizData.batas_keluar === null
+            ? null
+            : quizData.batas_keluar === '' || quizData.batas_keluar === undefined
+            ? 3
+            : Math.max(0, parseInt(quizData.batas_keluar, 10) || 0),
         questions: questions.map((q, idx) => ({
           ...q,
           urutan: idx + 1,
@@ -277,6 +287,19 @@ export default function EditQuizPage() {
                 onChange={(e) => setQuizData({ ...quizData, durasi_menit: e.target.value })}
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Status Kuis</label>
+              <select
+                value={quizData.status}
+                onChange={(e) => setQuizData({ ...quizData, status: e.target.value })}
+                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white font-semibold text-slate-700"
+              >
+                <option value="draft">Draft (Disembunyikan dari siswa)</option>
+                <option value="published">Published (Tersedia untuk siswa)</option>
+                <option value="closed">Closed (Ditutup)</option>
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -366,6 +389,37 @@ export default function EditQuizPage() {
               />
             </div>
           )}
+
+          <div className="pt-3 border-t space-y-2.5">
+            <label className="block text-sm font-semibold text-slate-700">
+              Kesempatan Keluar / Pindah Tab
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={quizData.batas_keluar === null}
+                onChange={(e) =>
+                  setQuizData({ ...quizData, batas_keluar: e.target.checked ? null : 3 })
+                }
+              />
+              <span>Bebas keluar / pindah tab (tanpa batas)</span>
+            </label>
+            {quizData.batas_keluar !== null && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  value={quizData.batas_keluar}
+                  onChange={(e) => setQuizData({ ...quizData, batas_keluar: e.target.value })}
+                  className="w-32 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-semibold"
+                />
+                <p className="text-xs text-slate-500">
+                  Maksimal kesempatan keluar sebelum nilai otomatis menjadi 0 (0 = tidak boleh keluar sama sekali, 3 = boleh keluar 3x, ke-4 nilai 0).
+                </p>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Questions List */}
@@ -396,15 +450,15 @@ export default function EditQuizPage() {
                           variant={
                             q.jenis_soal === 'pilihan_ganda'
                               ? 'info'
-                              : q.jenis_soal === 'isian_singkat'
+                              : q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat'
                               ? 'warning'
                               : 'success'
                           }
                         >
                           {q.jenis_soal === 'pilihan_ganda'
                             ? 'Pilihan Ganda'
-                            : q.jenis_soal === 'isian_singkat'
-                            ? 'Isian Singkat (Esai Singkat)'
+                            : q.jenis_soal === 'essai' || q.jenis_soal === 'isian_singkat'
+                            ? 'Essai'
                             : 'Benar/Salah'}
                         </Badge>
                         <span className="text-xs text-slate-500">Bobot: {q.bobot}</span>
@@ -504,7 +558,7 @@ export default function EditQuizPage() {
                 className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
               >
                 <option value="pilihan_ganda">Pilihan Ganda</option>
-                <option value="isian_singkat">Isian Singkat (Esai Singkat)</option>
+                <option value="essai">Essai</option>
                 <option value="benar_salah">Benar/Salah</option>
               </select>
             </div>
@@ -575,20 +629,20 @@ export default function EditQuizPage() {
               </div>
             )}
 
-            {currentQuestion.jenis_soal === 'isian_singkat' && (
+            {(currentQuestion.jenis_soal === 'essai' || currentQuestion.jenis_soal === 'isian_singkat') && (
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Kunci Jawaban Singkat *
+                  Panduan / Referensi Jawaban (Opsional)
                 </label>
-                <input
-                  type="text"
-                  value={currentQuestion.kunci_jawaban}
+                <textarea
+                  rows={3}
+                  value={currentQuestion.kunci_jawaban === '-' ? '' : currentQuestion.kunci_jawaban}
                   onChange={(e) => setCurrentQuestion({ ...currentQuestion, kunci_jawaban: e.target.value })}
-                  placeholder="Contoh: Jakarta"
+                  placeholder="Catatan referensi penilaian untuk pengajar (opsional)"
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500"
                 />
                 <p className="text-xs text-amber-700 mt-1">
-                  * Jawaban siswa harus sesuai dengan kunci jawaban ini untuk penilaian otomatis.
+                  * Soal Essai akan diperiksa dan dinilai langsung oleh pengajar.
                 </p>
               </div>
             )}

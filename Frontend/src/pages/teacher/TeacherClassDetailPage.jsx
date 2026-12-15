@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { teacherAPI } from '../../utils/api';
+import { teacherAPI, quizAPI } from '../../utils/api';
 import { useClassMembersMonitor } from '../../hooks/useClassMembersMonitor';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -106,6 +106,16 @@ export default function TeacherClassDetailPage() {
     } catch (error) {
       console.error('Delete quiz error:', error);
       toast.error(error.message || 'Gagal menghapus kuis');
+    }
+  };
+
+  const handleChangeQuizStatus = async (quizId, newStatus) => {
+    try {
+      await quizAPI.updateStatus(quizId, newStatus);
+      toast.success(`Status kuis diubah menjadi ${newStatus}`);
+      fetchClassDetail();
+    } catch (error) {
+      toast.error(error.message || 'Gagal mengubah status kuis');
     }
   };
 
@@ -363,9 +373,19 @@ export default function TeacherClassDetailPage() {
                         {quiz.judul}
                       </h3>
                       <Badge
-                        variant={quiz.status === 'published' ? 'success' : 'warning'}
+                        variant={
+                          quiz.status === 'published'
+                            ? 'success'
+                            : quiz.status === 'closed'
+                            ? 'danger'
+                            : 'warning'
+                        }
                       >
-                        {quiz.status === 'published' ? 'Aktif' : 'Draft'}
+                        {quiz.status === 'published'
+                          ? 'Published'
+                          : quiz.status === 'closed'
+                          ? 'Closed'
+                          : 'Draft'}
                       </Badge>
                       {Boolean(quiz.memerlukan_kode) && (
                         <Badge variant="info">Pakai Kode</Badge>
@@ -392,7 +412,17 @@ export default function TeacherClassDetailPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Ubah status kuis"
+                      value={quiz.status || 'draft'}
+                      onChange={(e) => handleChangeQuizStatus(quiz.id_kuis, e.target.value)}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                    >
+                      <option value="draft">Draft</option>
+                      <option value="published">Published</option>
+                      <option value="closed">Closed</option>
+                    </select>
                     <Button
                       variant="primary"
                       size="sm"

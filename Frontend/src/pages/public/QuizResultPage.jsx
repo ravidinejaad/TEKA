@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -32,7 +32,8 @@ export default function QuizResultPage() {
   );
 
   const result = resultData?.result || resultData?.data || resultData;
-  const targetScore = Number(result?.skor ?? 0);
+  const awaitingGrading = Boolean(result?.awaiting_grading || result?.status === 'submitted');
+  const targetScore = awaitingGrading ? 0 : Number(result?.skor ?? 0);
 
   // Animated Count Up Effect for Score
   useEffect(() => {
@@ -105,37 +106,51 @@ export default function QuizResultPage() {
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-purple-100">
-              Hasil Evaluasi Kuis
+              {awaitingGrading ? 'Jawaban Berhasil Dikirim' : 'Hasil Evaluasi Kuis'}
             </h1>
 
-            {/* Score Big Display */}
-            <div className="py-2">
-              <div className="text-6xl sm:text-7xl font-black tracking-tight text-white drop-shadow-sm">
-                {displayScore}
-                <span className="text-3xl text-purple-200 font-bold">/100</span>
-              </div>
-              <p className="mt-3 text-sm font-semibold inline-block px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-white">
-                {gradeInfo.text}
-              </p>
-            </div>
-
-            {/* Breakdown Mini Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-white/15 text-xs">
-              <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
-                <span className="text-purple-200">Jawaban Benar</span>
-                <p className="text-lg font-bold text-emerald-300 mt-0.5">{correctCount} Soal</p>
-              </div>
-              <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
-                <span className="text-purple-200">Jawaban Salah</span>
-                <p className="text-lg font-bold text-rose-300 mt-0.5">{wrongCount} Soal</p>
-              </div>
-              <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm col-span-2 sm:col-span-1">
-                <span className="text-purple-200">Status</span>
-                <p className="text-lg font-bold text-purple-100 mt-0.5 capitalize">
-                  {result.status || 'Selesai'}
+            {awaitingGrading ? (
+              <div className="py-3 space-y-3">
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-100 text-sm font-bold">
+                  <Clock className="w-4 h-4" />
+                  <span>Menunggu Penilaian Pengajar</span>
+                </div>
+                <p className="text-sm text-purple-100 leading-relaxed">
+                  Kuis ini memiliki soal esai yang perlu diperiksa secara manual oleh pengajar. Nilai akhir Anda akan muncul setelah pengajar selesai menilai.
                 </p>
               </div>
-            </div>
+            ) : (
+              <>
+                {/* Score Big Display */}
+                <div className="py-2">
+                  <div className="text-6xl sm:text-7xl font-black tracking-tight text-white drop-shadow-sm">
+                    {displayScore}
+                    <span className="text-3xl text-purple-200 font-bold">/100</span>
+                  </div>
+                  <p className="mt-3 text-sm font-semibold inline-block px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-white">
+                    {gradeInfo.text}
+                  </p>
+                </div>
+
+                {/* Breakdown Mini Stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-white/15 text-xs">
+                  <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
+                    <span className="text-purple-200">Jawaban Benar</span>
+                    <p className="text-lg font-bold text-emerald-300 mt-0.5">{correctCount} Soal</p>
+                  </div>
+                  <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
+                    <span className="text-purple-200">Jawaban Salah</span>
+                    <p className="text-lg font-bold text-rose-300 mt-0.5">{wrongCount} Soal</p>
+                  </div>
+                  <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm col-span-2 sm:col-span-1">
+                    <span className="text-purple-200">Status</span>
+                    <p className="text-lg font-bold text-purple-100 mt-0.5 capitalize">
+                      {result.status || 'Selesai'}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -194,7 +209,9 @@ export default function QuizResultPage() {
                       <div className="flex items-center gap-3">
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                            isCorrect
+                            awaitingGrading
+                              ? 'bg-amber-100 text-amber-700'
+                              : isCorrect
                               ? 'bg-emerald-100 text-emerald-700'
                               : 'bg-rose-100 text-rose-700'
                           }`}
@@ -207,7 +224,12 @@ export default function QuizResultPage() {
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0 ml-2">
-                        {isCorrect ? (
+                        {awaitingGrading ? (
+                          <span className="text-xs font-semibold text-amber-600 flex items-center gap-1">
+                            <Clock className="w-4 h-4" />
+                            <span className="hidden sm:inline">Menunggu Nilai</span>
+                          </span>
+                        ) : isCorrect ? (
                           <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
                             <CheckCircle className="w-4 h-4" />
                             <span className="hidden sm:inline">Benar (+{ans.poin ?? 10})</span>

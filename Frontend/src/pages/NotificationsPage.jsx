@@ -24,7 +24,7 @@ export default function NotificationsPage() {
       ? notificationsData.data
       : [];
 
-  const unreadCount = notificationsData?.unread_count || 0;
+  const unreadCount = notifications.filter((n) => !n.terbaca).length;
 
   // Filter notifications
   const filteredNotifications = notifications.filter(notif => {

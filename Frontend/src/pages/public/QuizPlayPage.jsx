@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QuestionCard from '../../components/quiz/QuestionCard';
 import ProgressBar from '../../components/quiz/ProgressBar';
@@ -42,6 +42,8 @@ export default function QuizPlayPage() {
     prevQuestion,
     jumpToQuestion,
     submitQuiz,
+    updateAttemptExitCount,
+    resetQuizState,
   } = useQuiz();
 
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
@@ -49,6 +51,17 @@ export default function QuizPlayPage() {
   const [loaded, setLoaded] = useState(false);
   const [focusWarningCount, setFocusWarningCount] = useState(0);
   const focusWarningCountRef = React.useRef(0);
+  const exitingRef = React.useRef(false);
+  const exitInFlightRef = React.useRef(false);
+
+  // Sync persisted exit count from backend attempt
+  useEffect(() => {
+    if (attempt?.jumlah_keluar !== undefined) {
+      const count = Number(attempt.jumlah_keluar || 0);
+      focusWarningCountRef.current = count;
+      setFocusWarningCount(count);
+    }
+  }, [attempt?.jumlah_keluar]);
 
   // Load attempt data on mount if not already in context
   useEffect(() => {
@@ -57,8 +70,14 @@ export default function QuizPlayPage() {
         loadAttempt(attemptId)
           .then(() => setLoaded(true))
           .catch((err) => {
-            toast.error('Gagal memuat sesi kuis atau sesi sudah kedaluwarsa.');
-            navigate('/dashboard/my-quizzes');
+            const expiredId = err?.data?.data?.expired ? attemptId : null;
+            if (expiredId) {
+              toast.error('Waktu ujian sudah habis. Mengarahkan ke halaman hasil...');
+              navigate(`/quiz/result/${expiredId}`, { replace: true });
+            } else {
+              toast.error(err?.message || 'Gagal memuat sesi kuis atau sesi sudah kedaluwarsa.');
+              navigate('/quizzes', { replace: true });
+            }
             setLoaded(true);
           });
       } else {
@@ -70,44 +89,56 @@ export default function QuizPlayPage() {
   // Enter fullscreen on mount (removed - must be user gesture)
   // User can click fullscreen button manually if needed
 
-  // Detect when user switches away from quiz tab
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden && loaded && questions.length > 0) {
-        // User switched away from tab
-        focusWarningCountRef.current += 1;
-        setFocusWarningCount(focusWarningCountRef.current);
+  const maxExitChances =
+    attempt?.batas_keluar === null
+      ? null
+      : attempt?.batas_keluar !== undefined
+      ? Number(attempt.batas_keluar)
+      : 3;
 
-        if (focusWarningCountRef.current === 1) {
-          // 1st violation - warn
-          toast.error(` Jangan keluar tab saat ujian! (Peringatan 1/3)`);
-        } else if (focusWarningCountRef.current === 2) {
-          // 2nd violation - final warning
-          toast.error(` FINAL WARNING! (Peringatan 2/3) - Keluar lagi = Ujian langsung submit dengan nilai 0!`);
-        } else if (focusWarningCountRef.current >= 3) {
-          // 3rd violation - force submit with zero score
-          toast.error(' Ujian ditutup: Terdeteksi kecurangan. Nilai = 0!');
-          
-          // Clear all answers and force submit with violation flag
-          setTimeout(async () => {
-            try {
-              // Delete all saved answers from backend
-              const answerPromises = Object.keys(answers).map(questionId =>
-                quizAPI.saveAnswer(attemptId, {
-                  id_soal: parseInt(questionId),
-                  jawaban: '' // Empty answer
-                }).catch(err => console.warn('Failed to clear answer:', err))
-              );
-              await Promise.all(answerPromises);
-              
-              // Submit quiz with violation flag (backend will force score = 0)
-              await submitQuiz(true); // Pass violation flag
-              navigate(`/quiz/result/${attemptId}`, { replace: true });
-            } catch (err) {
-              console.error('Error force-submitting quiz:', err);
-              navigate('/dashboard/my-quizzes');
-            }
-          }, 1500);
+  // Detect when user switches away from quiz tab and record in DB
+  useEffect(() => {
+    const handleVisibilityChange = async () => {
+      if (
+        document.hidden &&
+        loaded &&
+        questions.length > 0 &&
+        !exitingRef.current &&
+        !exitInFlightRef.current
+      ) {
+        if (maxExitChances === null) {
+          return;
+        }
+
+        exitInFlightRef.current = true;
+        try {
+          const res = await quizAPI.recordExit(attemptId);
+          const data = res?.data || res;
+          const nextCount = Number(data?.jumlah_keluar ?? focusWarningCountRef.current + 1);
+          focusWarningCountRef.current = nextCount;
+          setFocusWarningCount(nextCount);
+          updateAttemptExitCount(nextCount);
+
+          if (data?.exceeded) {
+            exitingRef.current = true;
+            resetQuizState();
+            toast.error(
+              `Anda keluar melebihi batas (${nextCount}/${maxExitChances})! Ujian otomatis berakhir dengan nilai 0.`
+            );
+            navigate(`/quiz/result/${attemptId}`, { replace: true });
+          } else if (nextCount === maxExitChances) {
+            toast.error(
+              `PERINGATAN TERAKHIR! (${nextCount}/${maxExitChances}) - Keluar sekali lagi nilai ujian otomatis menjadi 0!`
+            );
+          } else {
+            toast.error(
+              `Jangan keluar tab saat ujian! (Keluar ${nextCount}/${maxExitChances})`
+            );
+          }
+        } catch (err) {
+          console.warn('Failed to record tab exit:', err);
+        } finally {
+          exitInFlightRef.current = false;
         }
       }
     };
@@ -117,7 +148,7 @@ export default function QuizPlayPage() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loaded, questions, navigate, submitQuiz, attemptId, answers]);
+  }, [loaded, questions, navigate, attemptId, maxExitChances, updateAttemptExitCount, resetQuizState]);
 
   // Prevent accidental exit / reload
   useEffect(() => {
@@ -138,17 +169,48 @@ export default function QuizPlayPage() {
 
   const handleSubmit = async () => {
     try {
-      const result = await submitQuiz();
+      exitingRef.current = true;
+      await submitQuiz();
       toast.success('Kuis berhasil disubmit!');
       navigate(`/quiz/result/${attemptId}`, { replace: true });
     } catch (err) {
+      exitingRef.current = false;
       toast.error(err.message || 'Gagal mengirim kuis. Silakan coba lagi.');
     }
   };
 
-  const handleExitQuiz = () => {
-    // Save and exit
-    navigate('/dashboard/my-quizzes');
+  const handleExitQuiz = async () => {
+    if (exitInFlightRef.current) return;
+    exitingRef.current = true;
+    exitInFlightRef.current = true;
+
+    try {
+      const res = await quizAPI.recordExit(attemptId);
+      const data = res?.data || res;
+      const nextCount = Number(data?.jumlah_keluar ?? focusWarningCount + 1);
+
+      if (data?.exceeded) {
+        resetQuizState();
+        toast.error(
+          `Anda keluar melebihi batas (${nextCount}/${maxExitChances})! Nilai ujian menjadi 0.`
+        );
+        navigate(`/quiz/result/${attemptId}`, { replace: true });
+        return;
+      }
+
+      updateAttemptExitCount(nextCount);
+      toast.success(
+        maxExitChances === null
+          ? 'Jawaban tersimpan. Waktu ujian tetap berjalan.'
+          : `Jawaban tersimpan (Keluar ${nextCount}/${maxExitChances}). Waktu ujian tetap berjalan.`
+      );
+      navigate('/quizzes');
+    } catch (err) {
+      toast.success('Jawaban tersimpan. Waktu ujian tetap berjalan.');
+      navigate('/quizzes');
+    } finally {
+      exitInFlightRef.current = false;
+    }
   };
 
   if (loading || !questions || questions.length === 0) {
@@ -188,11 +250,24 @@ export default function QuizPlayPage() {
               <Grid className="w-4 h-4" />
             </button>
             <Timer timeLeft={timeLeft} />
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                maxExitChances === null
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : focusWarningCount > 0
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              }`}
+            >
+              {maxExitChances === null
+                ? 'Bebas Keluar'
+                : `Keluar: ${focusWarningCount}/${maxExitChances}`}
+            </span>
             <Button
               variant="outline"
               size="sm"
               onClick={handleExitQuiz}
-              className="ml-2"
+              className="ml-1"
             >
               Keluar
             </Button>

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, XCircle, Lock, Unlock, BarChart3, Clock, FileText, Users } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
@@ -30,6 +30,7 @@ export default function TeacherQuizzesPage() {
     kode_akses: '',
     acak_soal: false,
     acak_opsi: false,
+    batas_keluar: 3,
   });
 
   // FIX: Use teacherAPI instead of classAPI for getting teacher's quizzes
@@ -88,6 +89,7 @@ export default function TeacherQuizzesPage() {
       kode_akses: '',
       acak_soal: false,
       acak_opsi: false,
+      batas_keluar: 3,
     });
     setShowCreateModal(true);
   };
@@ -108,6 +110,12 @@ export default function TeacherQuizzesPage() {
       kode_akses: quiz.kode_akses || '',
       acak_soal: quiz.acak_soal || false,
       acak_opsi: quiz.acak_opsi || false,
+      batas_keluar:
+        quiz.batas_keluar === null
+          ? null
+          : quiz.batas_keluar !== undefined
+          ? Number(quiz.batas_keluar)
+          : 3,
     });
     setShowEditModal(true);
   };
@@ -173,29 +181,14 @@ export default function TeacherQuizzesPage() {
     }
   };
 
-  const handlePublishQuiz = async (quiz) => {
+  const handleChangeQuizStatus = async (quiz, newStatus) => {
     try {
-      await quizAPI.publish(quiz.id || quiz.id_kuis);
-      toast.success('Kuis berhasil dipublish!');
+      await quizAPI.updateStatus(quiz.id || quiz.id_kuis, newStatus);
+      const labels = { draft: 'Draft', published: 'Published', closed: 'Closed' };
+      toast.success(`Status kuis diubah ke ${labels[newStatus] || newStatus}`);
       refetch();
     } catch (error) {
-      console.error('Publish quiz error:', error);
-      toast.error(error.message || 'Gagal mempublish kuis');
-    }
-  };
-
-  const handleCloseQuiz = async (quiz) => {
-    if (!window.confirm(`Yakin ingin menutup kuis "${quiz.judul || quiz.title}"?`)) {
-      return;
-    }
-
-    try {
-      await quizAPI.close(quiz.id || quiz.id_kuis);
-      toast.success('Kuis berhasil ditutup');
-      refetch();
-    } catch (error) {
-      console.error('Close quiz error:', error);
-      toast.error(error.message || 'Gagal menutup kuis');
+      toast.error(error.message || 'Gagal mengubah status kuis');
     }
   };
 
@@ -287,7 +280,17 @@ export default function TeacherQuizzesPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2 min-w-[140px]">
+                    <select
+                      aria-label="Ubah status kuis"
+                      value={quiz.status || 'draft'}
+                      onChange={(e) => handleChangeQuizStatus(quiz, e.target.value)}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                    >
+                      <option value="draft">Status: Draft</option>
+                      <option value="published">Status: Published</option>
+                      <option value="closed">Status: Closed</option>
+                    </select>
                     <Button
                       variant="primary"
                       size="sm"
@@ -296,26 +299,6 @@ export default function TeacherQuizzesPage() {
                     >
                       Lihat Nilai
                     </Button>
-                    {quiz.status === 'draft' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        icon={CheckCircle}
-                        onClick={() => handlePublishQuiz(quiz)}
-                      >
-                        Publish
-                      </Button>
-                    )}
-                    {quiz.status === 'published' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        icon={Lock}
-                        onClick={() => handleCloseQuiz(quiz)}
-                      >
-                        Tutup
-                      </Button>
-                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -484,26 +467,60 @@ export default function TeacherQuizzesPage() {
           </div>
 
           {/* Access Code */}
-          <div className="border-t pt-4">
-            <label className="flex items-center gap-2 mb-3">
-              <input
-                type="checkbox"
-                checked={formData.memerlukan_kode}
-                onChange={(e) => setFormData({ ...formData, memerlukan_kode: e.target.checked })}
-                className="w-4 h-4 text-purple-600"
-              />
-              <span className="text-sm font-semibold">Memerlukan Kode Akses</span>
-            </label>
-            {Boolean(formData.memerlukan_kode) && (
-              <input
-                type="text"
-                value={formData.kode_akses}
-                onChange={(e) => setFormData({ ...formData, kode_akses: e.target.value.toUpperCase() })}
-                placeholder="Kode Akses (opsional, auto-generate jika kosong)"
-                className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 uppercase"
-                maxLength={10}
-              />
-            )}
+          <div className="border-t pt-4 space-y-4">
+            <div>
+              <label className="flex items-center gap-2 mb-3">
+                <input
+                  type="checkbox"
+                  checked={formData.memerlukan_kode}
+                  onChange={(e) => setFormData({ ...formData, memerlukan_kode: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span className="text-sm font-semibold">Memerlukan Kode Akses</span>
+              </label>
+              {Boolean(formData.memerlukan_kode) && (
+                <input
+                  type="text"
+                  value={formData.kode_akses}
+                  onChange={(e) => setFormData({ ...formData, kode_akses: e.target.value.toUpperCase() })}
+                  placeholder="Kode Akses (opsional, auto-generate jika kosong)"
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 uppercase"
+                  maxLength={10}
+                />
+              )}
+            </div>
+
+            <div className="border-t pt-4 space-y-2.5">
+              <label className="block text-sm font-semibold text-slate-700">
+                Kesempatan Keluar / Pindah Tab
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={formData.batas_keluar === null}
+                  onChange={(e) =>
+                    setFormData({ ...formData, batas_keluar: e.target.checked ? null : 3 })
+                  }
+                  className="w-4 h-4 text-purple-600"
+                />
+                <span>Bebas keluar / pindah tab (tanpa batas)</span>
+              </label>
+              {formData.batas_keluar !== null && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={formData.batas_keluar}
+                    onChange={(e) => setFormData({ ...formData, batas_keluar: e.target.value })}
+                    className="w-28 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-semibold"
+                  />
+                  <p className="text-xs text-slate-500">
+                    Maksimal kesempatan keluar sebelum nilai otomatis menjadi 0 (0 = tidak boleh keluar sama sekali, 3 = boleh keluar 3x, ke-4 nilai 0).
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex gap-3 pt-4">

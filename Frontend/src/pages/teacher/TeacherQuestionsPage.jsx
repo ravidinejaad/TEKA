@@ -18,7 +18,6 @@ import {
   CheckSquare,
   FileText,
   CheckCircle2,
-  Type,
   X,
   AlertCircle,
 } from 'lucide-react';
@@ -99,17 +98,9 @@ export default function TeacherQuestionsPage() {
       toast.error('Pertanyaan wajib diisi');
       return;
     }
-    if (!formData.kunci_jawaban.trim()) {
+    if (formData.jenis_soal !== 'essai' && !formData.kunci_jawaban.trim()) {
       toast.error('Kunci jawaban wajib diisi');
       return;
-    }
-
-    // Validation for essai type
-    if (formData.jenis_soal === 'essai') {
-      if (formData.kunci_jawaban.trim().length < 5) {
-        toast.error('Kunci jawaban essai minimal 5 karakter (keywords)');
-        return;
-      }
     }
 
     // Validation for pilihan_ganda_multiple type
@@ -259,7 +250,7 @@ export default function TeacherQuestionsPage() {
       pilihan_ganda_multiple: 'Pilihan Ganda Berganda',
       essai: 'Essai',
       benar_salah: 'Benar/Salah',
-      isian_singkat: 'Isian Singkat (Esai Singkat)',
+      isian_singkat: 'Essai',
     };
     return labels[type] || type;
   };
@@ -270,7 +261,7 @@ export default function TeacherQuestionsPage() {
       pilihan_ganda_multiple: 'info',
       essai: 'warning',
       benar_salah: 'success',
-      isian_singkat: 'secondary',
+      isian_singkat: 'warning',
     };
     return colors[type] || 'secondary';
   };
@@ -321,7 +312,6 @@ export default function TeacherQuestionsPage() {
             <option value="pilihan_ganda_multiple">Pilihan Ganda Berganda</option>
             <option value="essai">Essai</option>
             <option value="benar_salah">Benar/Salah</option>
-            <option value="isian_singkat">Isian Singkat (Esai Singkat)</option>
           </select>
         </div>
       </div>
@@ -417,13 +407,12 @@ export default function TeacherQuestionsPage() {
               <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">1</span>
               <label className="text-sm font-bold text-slate-900">Pilih Jenis Soal</label>
             </div>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
                 { value: 'pilihan_ganda', label: 'Pilihan\nGanda', Icon: CircleDot },
                 { value: 'pilihan_ganda_multiple', label: 'Jawaban\n>1', Icon: CheckSquare },
                 { value: 'essai', label: 'Essai', Icon: FileText },
                 { value: 'benar_salah', label: 'Benar/\nSalah', Icon: CheckCircle2 },
-                { value: 'isian_singkat', label: 'Isian\nSingkat', Icon: Type },
               ].map((type) => {
                 const TypeIcon = type.Icon;
                 return (
@@ -525,7 +514,9 @@ export default function TeacherQuestionsPage() {
               <span className="bg-purple-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">
                 {formData.jenis_soal === 'pilihan_ganda' || formData.jenis_soal === 'pilihan_ganda_multiple' ? '4' : '3'}
               </span>
-              <label className="text-sm font-bold text-slate-900">Kunci Jawaban *</label>
+              <label className="text-sm font-bold text-slate-900">
+                {formData.jenis_soal === 'essai' ? 'Panduan Jawaban (Opsional)' : 'Kunci Jawaban *'}
+              </label>
             </div>
 
             {formData.jenis_soal === 'benar_salah' ? (
@@ -541,16 +532,15 @@ export default function TeacherQuestionsPage() {
             ) : formData.jenis_soal === 'essai' ? (
               <div className="space-y-3">
                 <textarea
-                  value={formData.kunci_jawaban}
+                  value={formData.kunci_jawaban === '-' ? '' : formData.kunci_jawaban}
                   onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
-                  placeholder="Kata kunci utama (pisahkan dengan koma)&#10;Contoh: fotosintesis, cahaya, klorofil, air"
+                  placeholder="Catatan referensi jawaban untuk pengajar (opsional)"
                   rows={2}
                   className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 resize-none bg-white"
                 />
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
-                  <p className="text-xs text-blue-900 font-semibold"> Tips:</p>
-                  <p className="text-xs text-blue-800">• Auto-graded 50% jika mengandung kata kunci ini</p>
-                  <p className="text-xs text-blue-800">• 50% sisanya untuk penilaian manual oleh Anda</p>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+                  <p className="text-xs text-amber-900 font-semibold">Penilaian Manual Pengajar</p>
+                  <p className="text-xs text-amber-800">Jawaban essai diperiksa dan dinilai langsung oleh pengajar. Nilai akhir siswa tidak langsung keluar sebelum dinilai.</p>
                 </div>
               </div>
             ) : formData.jenis_soal === 'pilihan_ganda_multiple' ? (
@@ -563,7 +553,7 @@ export default function TeacherQuestionsPage() {
                   className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 font-mono text-sm bg-white"
                 />
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-1">
-                  <p className="text-xs text-blue-900 font-semibold"> Tips:</p>
+                  <p className="text-xs text-blue-900 font-semibold">Tips:</p>
                   <p className="text-xs text-blue-800">• Format: ["A","B","D"] - Minimum 2 jawaban benar</p>
                   <p className="text-xs text-blue-800">• Siswa harus pilih SEMUA jawaban benar untuk skor penuh</p>
                 </div>
@@ -573,15 +563,13 @@ export default function TeacherQuestionsPage() {
                 type="text"
                 value={formData.kunci_jawaban}
                 onChange={(e) => setFormData({ ...formData, kunci_jawaban: e.target.value })}
-                placeholder={
-                  formData.jenis_soal === 'pilihan_ganda'
-                    ? 'Contoh: A'
-                    : 'Jawaban singkat yang tepat...'
-                }
+                placeholder="Contoh: A"
                 className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 bg-white"
               />
             )}
-            {!formData.kunci_jawaban.trim() && <p className="text-xs text-red-500 mt-2"> Wajib diisi</p>}
+            {formData.jenis_soal !== 'essai' && !formData.kunci_jawaban.trim() && (
+              <p className="text-xs text-red-500 mt-2">Wajib diisi</p>
+            )}
           </div>
 
           {/* Pembahasan */}
