@@ -1,6 +1,7 @@
 import { query, queryOne, transaction } from '../database/connection.js';
 import bcrypt from 'bcryptjs';
 import { generateRandomCode } from '../utils/stringUtils.js';
+import { createNotification } from '../utils/notificationHelper.js';
 
 // Get system analytics (admin only)
 export async function getSystemAnalytics(req, res) {
@@ -843,6 +844,15 @@ export async function createClass(req, res) {
       'INSERT INTO classes (nama_kelas, deskripsi, kode_kelas, id_kategori, id_pengajar) VALUES (?, ?, ?, ?, ?)',
       [nama_kelas.trim(), deskripsi || null, finalCode, id_kategori || null, id_pengajar]
     );
+
+    if (id_pengajar) {
+      createNotification(
+        id_pengajar,
+        'Kelas Baru Ditugaskan',
+        `Admin menugaskan Anda sebagai pengajar kelas "${nama_kelas.trim()}" (Kode: ${finalCode}).`,
+        'info'
+      ).catch(() => {});
+    }
 
     res.status(201).json({
       success: true,

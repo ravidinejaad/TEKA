@@ -1,6 +1,6 @@
 import { query, queryOne, transaction } from '../database/connection.js';
 import { generateRandomCode } from '../utils/stringUtils.js';
-import { notifyQuizPublished } from '../utils/notificationHelper.js';
+import { notifyQuizPublished, notifyAllAdmins } from '../utils/notificationHelper.js';
 import multer from 'multer';
 import { parseQuestionFile, generateQuestionTemplate } from '../utils/excelHelper.js';
 
@@ -250,6 +250,7 @@ export async function getTeacherQuizzes(req, res) {
         q.kode_akses,
         q.acak_soal,
         q.acak_opsi,
+        q.batas_keluar,
         q.created_at,
         c.nama_kelas,
         COUNT(DISTINCT qq.id_soal) as jumlah_soal,
@@ -381,6 +382,7 @@ export async function createQuiz(req, res) {
       kode_akses,
       acak_soal,
       acak_opsi,
+      batas_keluar,
       questions
     } = req.body;
 
@@ -406,13 +408,20 @@ export async function createQuiz(req, res) {
       ? (kode_akses && String(kode_akses).trim() ? String(kode_akses).trim().toUpperCase() : generateRandomCode(6))
       : null;
 
+    const parsedBatasKeluar =
+      batas_keluar === null
+        ? null
+        : batas_keluar !== undefined && batas_keluar !== '' && !Number.isNaN(parseInt(batas_keluar, 10))
+        ? Math.max(0, parseInt(batas_keluar, 10))
+        : 3;
+
     const quizId = await transaction(async (connection) => {
       const [quizResult] = await connection.execute(
         `INSERT INTO quizzes 
          (id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, 
           status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan,
-          memerlukan_kode, kode_akses, acak_soal, acak_opsi) 
-         VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?)`,
+          memerlukan_kode, kode_akses, acak_soal, acak_opsi, batas_keluar) 
+         VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id_kelas,
           judul,
@@ -426,7 +435,8 @@ export async function createQuiz(req, res) {
           memerlukan_kode ? 1 : 0,
           finalKodeAkses,
           acak_soal ? 1 : 0,
-          acak_opsi ? 1 : 0
+          acak_opsi ? 1 : 0,
+          parsedBatasKeluar
         ]
       );
 
@@ -436,9 +446,9 @@ export async function createQuiz(req, res) {
         for (let i = 0; i < questions.length; i++) {
           const q = questions[i];
 
-          // Map esai to isian_singkat
-          let jenisSoal = q.jenis_soal;
-          if (jenisSoal === 'esai') jenisSoal = 'isian_singkat';
+          // Normalize essay type (use essai, teacher grades manually)
+          let jenisSoal = q.jenis_soal || 'pilihan_ganda';
+          if (jenisSoal === 'esai' || jenisSoal === 'isian_singkat') jenisSoal = 'essai';
 
           // Ensure kunci_jawaban not null
           let kunciJawaban = q.kunci_jawaban || '';
@@ -459,7 +469,7 @@ export async function createQuiz(req, res) {
 
           const questionId = questionResult.insertId;
 
-          if (q.jenis_soal === 'pilihan_ganda' && q.options) {
+          if ((jenisSoal === 'pilihan_ganda' || jenisSoal === 'pilihan_ganda_multiple') && q.options) {
             for (let j = 0; j < q.options.length; j++) {
               const opt = q.options[j];
               await connection.execute(
@@ -480,7 +490,12 @@ export async function createQuiz(req, res) {
     });
 
     try {
-      await notifyQuizPublished(id_kelas, quizId, judul);
+      await notifyQuizPublished(quizId);
+      await notifyAllAdmins(
+        'Kuis Baru Dibuat',
+        `Pengajar baru saja membuat kuis "${judul}".`,
+        'info'
+      );
     } catch (notifError) {
       console.error('Notification error:', notifError);
     }

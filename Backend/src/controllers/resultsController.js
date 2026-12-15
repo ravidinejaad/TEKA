@@ -1,6 +1,7 @@
 import { query, queryOne } from '../database/connection.js';
 import { exportQuizResultsToExcel, exportLeaderboardToExcel } from '../utils/exportExcel.js';
 import { exportQuizResultsToPDF, exportLeaderboardToPDF } from '../utils/exportPDF.js';
+import { notifyQuizGraded } from '../utils/notificationHelper.js';
 
 // Get quiz results for teacher (all students)
 export async function getQuizResults(req, res) {
@@ -27,25 +28,25 @@ export async function getQuizResults(req, res) {
     const limitNum = Math.min(100, parseInt(limit) || 10);
     const offset = (pageNum - 1) * limitNum;
 
-    // Get count
+    // Get count (include submitted awaiting essay grading and graded)
     const countResult = await queryOne(
-      'SELECT COUNT(*) as total FROM quiz_attempts WHERE id_kuis = ? AND status = ?',
-      [quizId, 'graded']
+      'SELECT COUNT(*) as total FROM quiz_attempts WHERE id_kuis = ? AND status IN (?, ?)',
+      [quizId, 'submitted', 'graded']
     );
 
     // Get results
     const results = await query(
-      `SELECT qa.id_percobaan, u.id_user, u.nama, u.email, qa.waktu_mulai, qa.waktu_kirim, qa.skor,
+      `SELECT qa.id_percobaan, qa.status, u.id_user, u.nama, u.email, qa.waktu_mulai, qa.waktu_kirim, qa.skor,
               COUNT(qan.id_jawaban) as total_questions,
               SUM(CASE WHEN qan.is_benar = true THEN 1 ELSE 0 END) as correct_answers
        FROM quiz_attempts qa
        JOIN users u ON qa.id_user = u.id_user
        LEFT JOIN quiz_answers qan ON qa.id_percobaan = qan.id_percobaan
-       WHERE qa.id_kuis = ? AND qa.status = ?
+       WHERE qa.id_kuis = ? AND qa.status IN (?, ?)
        GROUP BY qa.id_percobaan
-       ORDER BY qa.skor DESC, qa.waktu_kirim ASC
+       ORDER BY (qa.status = 'submitted') DESC, qa.skor DESC, qa.waktu_kirim ASC
        LIMIT ? OFFSET ?`,
-      [quizId, 'graded', limitNum, offset]
+      [quizId, 'submitted', 'graded', limitNum, offset]
     );
 
     res.json({
@@ -559,6 +560,190 @@ export async function getUserProgress(req, res) {
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat mengambil progress user',
+      data: null
+    });
+  }
+}
+
+// Get student attempt details for teacher review & essay grading
+export async function getAttemptForGrading(req, res) {
+  try {
+    const { attemptId } = req.params;
+    const teacherId = req.user.id_user;
+
+    const attempt = await queryOne(
+      `SELECT qa.id_percobaan, qa.id_kuis, qa.id_user, qa.status, qa.skor, qa.waktu_mulai, qa.waktu_kirim,
+              q.judul as judul_kuis, c.id_pengajar, u.nama as nama_siswa, u.email as email_siswa
+       FROM quiz_attempts qa
+       JOIN quizzes q ON qa.id_kuis = q.id_kuis
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       JOIN users u ON qa.id_user = u.id_user
+       WHERE qa.id_percobaan = ?`,
+      [attemptId]
+    );
+
+    if (!attempt) {
+      return res.status(404).json({
+        success: false,
+        message: 'Data pengerjaan tidak ditemukan',
+        data: null
+      });
+    }
+
+    if (attempt.id_pengajar !== teacherId && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses ke penilaian ini',
+        data: null
+      });
+    }
+
+    const questions = await query(
+      `SELECT qq.id_soal, qq.bobot, qq.urutan, q.pertanyaan, q.jenis_soal, q.kunci_jawaban,
+              qan.id_jawaban, qan.jawaban, qan.is_benar, qan.poin
+       FROM quiz_questions qq
+       JOIN questions q ON qq.id_soal = q.id_soal
+       LEFT JOIN quiz_answers qan ON qan.id_percobaan = ? AND qan.id_soal = qq.id_soal
+       WHERE qq.id_kuis = ?
+       ORDER BY qq.urutan`,
+      [attemptId, attempt.id_kuis]
+    );
+
+    res.json({
+      success: true,
+      message: 'Detail jawaban siswa berhasil diambil',
+      data: {
+        attempt,
+        questions
+      }
+    });
+  } catch (error) {
+    console.error('Get attempt for grading error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat mengambil detail jawaban siswa',
+      data: null
+    });
+  }
+}
+
+// Submit teacher's manual grades (e.g. for essay questions) and finalize attempt score
+export async function gradeAttempt(req, res) {
+  try {
+    const { attemptId } = req.params;
+    const teacherId = req.user.id_user;
+    const { grades } = req.body; // [{ id_soal, poin }]
+
+    const attempt = await queryOne(
+      `SELECT qa.id_percobaan, qa.id_kuis, qa.id_user, c.id_pengajar
+       FROM quiz_attempts qa
+       JOIN quizzes q ON qa.id_kuis = q.id_kuis
+       JOIN classes c ON q.id_kelas = c.id_kelas
+       WHERE qa.id_percobaan = ?`,
+      [attemptId]
+    );
+
+    if (!attempt) {
+      return res.status(404).json({
+        success: false,
+        message: 'Data pengerjaan tidak ditemukan',
+        data: null
+      });
+    }
+
+    if (attempt.id_pengajar !== teacherId && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses untuk menilai percobaan ini',
+        data: null
+      });
+    }
+
+    const quizQuestions = await query(
+      `SELECT qq.id_soal, qq.bobot, q.jenis_soal
+       FROM quiz_questions qq
+       JOIN questions q ON qq.id_soal = q.id_soal
+       WHERE qq.id_kuis = ?`,
+      [attempt.id_kuis]
+    );
+    const questionMetaMap = new Map(
+      quizQuestions.map((qq) => [
+        Number(qq.id_soal),
+        {
+          bobot: parseFloat(qq.bobot) || 1,
+          isEssay: qq.jenis_soal === 'essai' || qq.jenis_soal === 'isian_singkat',
+        },
+      ])
+    );
+
+    if (Array.isArray(grades)) {
+      for (const item of grades) {
+        const qId = Number(item.id_soal);
+        const meta = questionMetaMap.get(qId);
+        // Only essay questions may be graded manually; MC & True/False remain fixed
+        if (!meta || !meta.isEssay) continue;
+
+        const maxWeight = meta.bobot;
+        const rawPoin = parseFloat(item.poin);
+        const clampedPoin = Number.isNaN(rawPoin) ? 0 : Math.max(0, Math.min(maxWeight, rawPoin));
+        const isCorrect = clampedPoin >= maxWeight * 0.5;
+
+        const existingAnswer = await queryOne(
+          'SELECT id_jawaban FROM quiz_answers WHERE id_percobaan = ? AND id_soal = ?',
+          [attemptId, qId]
+        );
+
+        if (existingAnswer) {
+          await query(
+            'UPDATE quiz_answers SET poin = ?, is_benar = ? WHERE id_jawaban = ?',
+            [clampedPoin, isCorrect, existingAnswer.id_jawaban]
+          );
+        } else {
+          await query(
+            'INSERT INTO quiz_answers (id_percobaan, id_soal, jawaban, is_benar, poin) VALUES (?, ?, ?, ?, ?)',
+            [attemptId, qId, '', isCorrect, clampedPoin]
+          );
+        }
+      }
+    }
+
+    // Recalculate total score across all questions in quiz
+    const allAnswers = await query(
+      'SELECT id_soal, poin FROM quiz_answers WHERE id_percobaan = ?',
+      [attemptId]
+    );
+    const pointsMap = new Map(allAnswers.map((a) => [Number(a.id_soal), parseFloat(a.poin) || 0]));
+
+    let totalScore = 0;
+    let totalWeight = 0;
+    for (const [qId, meta] of questionMetaMap.entries()) {
+      totalWeight += meta.bobot;
+      totalScore += pointsMap.get(qId) || 0;
+    }
+
+    const finalScore = totalWeight > 0 ? Math.round((totalScore / totalWeight) * 100) : 0;
+
+    await query(
+      'UPDATE quiz_attempts SET skor = ?, status = ? WHERE id_percobaan = ?',
+      [finalScore, 'graded', attemptId]
+    );
+
+    notifyQuizGraded(attemptId).catch(() => {});
+
+    res.json({
+      success: true,
+      message: 'Nilai siswa berhasil disimpan',
+      data: {
+        id_percobaan: Number(attemptId),
+        skor: finalScore,
+        status: 'graded'
+      }
+    });
+  } catch (error) {
+    console.error('Grade attempt error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat menyimpan nilai siswa',
       data: null
     });
   }

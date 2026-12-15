@@ -7,7 +7,9 @@ import {
   getUserStatistics,
   exportQuizResults,
   exportClassLeaderboard,
-  getUserProgress
+  getUserProgress,
+  getAttemptForGrading,
+  gradeAttempt
 } from '../controllers/resultsController.js';
 import { verifyToken, authorize } from '../middleware/auth.js';
 import { quizIdValidation, classIdValidation, paginationValidation } from '../middleware/validation.js';
@@ -19,6 +21,10 @@ router.get('/quizzes/:quizId', verifyToken, authorize('teacher'), quizIdValidati
 
 // Quiz analytics (teacher)
 router.get('/quizzes/:quizId/analytics', verifyToken, authorize('teacher'), quizIdValidation, getQuizAnalytics);
+
+// Teacher review & manual grading for student attempt (essay)
+router.get('/attempts/:attemptId', verifyToken, authorize('teacher', 'admin'), getAttemptForGrading);
+router.put('/attempts/:attemptId/grade', verifyToken, authorize('teacher', 'admin'), gradeAttempt);
 
 // Export routes (teacher)
 router.get('/quizzes/:quizId/export', verifyToken, authorize('teacher'), quizIdValidation, exportQuizResults);

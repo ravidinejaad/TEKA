@@ -4,6 +4,7 @@ import { query, queryOne } from '../database/connection.js';
 import { hashPassword, verifyPassword } from '../utils/password.js';
 import { generateToken, generateRefreshToken } from '../middleware/auth.js';
 import { sendPasswordResetEmail } from '../utils/email.js';
+import { notifyAllAdmins } from '../utils/notificationHelper.js';
 
 // Register
 export async function register(req, res) {
@@ -34,6 +35,13 @@ export async function register(req, res) {
     );
 
     const userId = result.insertId;
+
+    // Notify admins when a new student registers (non-blocking)
+    notifyAllAdmins(
+      'Pengguna Baru Mendaftar',
+      `${nama} (${email}) telah mendaftar sebagai pelajar.`,
+      'info'
+    ).catch(() => {});
 
     // Generate tokens
     const token = generateToken(userId, email, 'student');
@@ -184,17 +192,19 @@ export async function forgotPassword(req, res) {
       });
     }
 
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
     // Find user by email
     const user = await queryOne(
-      'SELECT id_user, nama, email FROM users WHERE email = ?',
-      [email]
+      'SELECT id_user, nama, email FROM users WHERE LOWER(TRIM(email)) = ?',
+      [normalizedEmail]
     );
 
-    // Always return success (security: don't reveal if email exists)
+    // Always return success (security: don't reveal if email exists when SMTP is active)
     if (!user) {
       return res.json({
         success: true,
-        message: 'Jika email terdaftar, link reset password telah dikirim',
+        message: 'Jika email terdaftar, instruksi reset password telah diproses.',
         data: null
       });
     }
@@ -208,8 +218,8 @@ export async function forgotPassword(req, res) {
 
     // Store reset token in database
     await query(
-      `INSERT INTO password_reset_tokens (id_user, token_hash, expires_at) 
-       VALUES (?, ?, ?)
+      `INSERT INTO password_reset_tokens (id_user, token_hash, expires_at, used) 
+       VALUES (?, ?, ?, FALSE)
        ON DUPLICATE KEY UPDATE 
        token_hash = VALUES(token_hash), 
        expires_at = VALUES(expires_at), 
@@ -217,18 +227,31 @@ export async function forgotPassword(req, res) {
       [user.id_user, resetTokenHash, expiresAt]
     );
 
-    // Send reset email
-    try {
-      await sendPasswordResetEmail(user.email, resetToken, user.nama);
-    } catch (emailError) {
-      console.error('Email sending failed:', emailError);
-      // Don't fail the request if email fails
+    const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+    let emailSent = false;
+
+    if (hasSmtp) {
+      try {
+        await sendPasswordResetEmail(user.email, resetToken, user.nama);
+        emailSent = true;
+      } catch (emailError) {
+        console.error('Email sending failed:', emailError);
+      }
+    } else {
+      console.log(`[Password Reset] Token untuk ${user.email}: /reset-password?token=${resetToken}`);
     }
 
     res.json({
       success: true,
-      message: 'Jika email terdaftar, link reset password telah dikirim',
-      data: null
+      message: emailSent
+        ? 'Link reset password telah dikirim ke email Anda.'
+        : 'Link reset password berhasil dibuat. Silakan lanjutkan untuk mengatur ulang kata sandi.',
+      data: !emailSent
+        ? {
+            resetToken,
+            resetUrl: `/reset-password?token=${resetToken}`,
+          }
+        : null
     });
   } catch (error) {
     console.error('Forgot password error:', error);

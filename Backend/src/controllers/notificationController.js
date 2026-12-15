@@ -58,9 +58,16 @@ export const getUnreadCount = async (req, res) => {
       [userId]
     );
 
+    const count = Number(result[0]?.count || 0);
+
     res.json({
       success: true,
-      count: result[0]?.count || 0
+      data: {
+        unread_count: count,
+        count,
+      },
+      unread_count: count,
+      count,
     });
   } catch (error) {
     console.error('Get unread count error:', error);

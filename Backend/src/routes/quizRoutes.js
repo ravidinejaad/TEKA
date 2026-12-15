@@ -8,7 +8,8 @@ import {
   updateQuiz,
   deleteQuiz,
   publishQuiz,
-  closeQuiz
+  closeQuiz,
+  updateQuizStatus
 } from '../controllers/quizController.js';
 import { verifyToken, authorize } from '../middleware/auth.js';
 import { quizValidation, quizUpdateValidation, idValidation, paginationValidation } from '../middleware/validation.js';
@@ -25,5 +26,6 @@ router.put('/:id', verifyToken, authorize('teacher'), idValidation, quizUpdateVa
 router.delete('/:id', verifyToken, authorize('teacher'), idValidation, deleteQuiz);
 router.post('/:id/publish', verifyToken, authorize('teacher'), idValidation, publishQuiz);
 router.post('/:id/close', verifyToken, authorize('teacher'), idValidation, closeQuiz);
+router.patch('/:id/status', verifyToken, authorize('teacher', 'admin'), idValidation, updateQuizStatus);
 
 export default router;

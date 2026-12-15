@@ -125,7 +125,7 @@ async function getQuizWithQuestions(quizId) {
   // Load options for each question
   const questionsWithOptions = [];
   for (const q of (questions || [])) {
-    if (q.jenis_soal === 'pilihan_ganda') {
+    if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'pilihan_ganda_multiple') {
       const options = await query(
         'SELECT id_opsi, label_opsi, teks_opsi, urutan FROM question_options WHERE id_soal = ? ORDER BY urutan',
         [q.id_soal]
@@ -257,7 +257,7 @@ export async function getQuizDetail(req, res) {
     const quiz = await queryOne(
       `SELECT id_kuis, id_kelas, judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status,
               bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan,
-              memerlukan_kode, kode_akses, acak_soal, acak_opsi
+              memerlukan_kode, kode_akses, acak_soal, acak_opsi, batas_keluar
        FROM quizzes WHERE id_kuis = ?`,
       [id]
     );
@@ -329,7 +329,7 @@ export async function getQuizDetail(req, res) {
     if (req.user.role === 'teacher' || quiz.status === 'published') {
       questionsWithOptions = [];
       for (const q of questions) {
-        if (q.jenis_soal === 'pilihan_ganda') {
+        if (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'pilihan_ganda_multiple') {
           const options = await query(
             'SELECT id_opsi, label_opsi, teks_opsi FROM question_options WHERE id_soal = ? ORDER BY urutan',
             [q.id_soal]
@@ -368,7 +368,7 @@ export async function updateQuiz(req, res) {
   try {
     const { id } = req.params;
     const teacherId = req.user.id_user;
-    const { judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi, questions } = req.body;
+    const { judul, deskripsi, durasi_menit, waktu_mulai, waktu_selesai, status, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan, memerlukan_kode, kode_akses, acak_soal, acak_opsi, batas_keluar, questions } = req.body;
 
     console.log('Update Quiz Request:', { id, bisa_coba_ulang, tampilkan_jawaban, tampilkan_pembahasan });
 
@@ -459,6 +459,22 @@ export async function updateQuiz(req, res) {
         updates.push('acak_opsi = ?');
         values.push(acak_opsi ? 1 : 0);
       }
+      if (batas_keluar !== undefined) {
+        if (batas_keluar === null || batas_keluar === '') {
+          updates.push('batas_keluar = ?');
+          values.push(null);
+        } else {
+          const parsedBatas = parseInt(batas_keluar, 10);
+          if (!Number.isNaN(parsedBatas) && parsedBatas >= 0) {
+            updates.push('batas_keluar = ?');
+            values.push(parsedBatas);
+          }
+        }
+      }
+      if (status !== undefined && ['draft', 'published', 'closed'].includes(status)) {
+        updates.push('status = ?');
+        values.push(status);
+      }
 
       console.log('Updates array:', updates);
       console.log('Values array:', values);
@@ -484,7 +500,7 @@ export async function updateQuiz(req, res) {
 
           if (q.pertanyaan) {
             let jenisSoal = q.jenis_soal || 'pilihan_ganda';
-            if (jenisSoal === 'esai') jenisSoal = 'isian_singkat';
+            if (jenisSoal === 'esai' || jenisSoal === 'isian_singkat') jenisSoal = 'essai';
             const kunciJawaban = (q.kunci_jawaban !== undefined && q.kunci_jawaban !== null && String(q.kunci_jawaban).trim() !== '')
               ? String(q.kunci_jawaban).trim()
               : '-';
@@ -503,7 +519,7 @@ export async function updateQuiz(req, res) {
               questionId = qRes.insertId;
             }
 
-            if (jenisSoal === 'pilihan_ganda' && Array.isArray(q.options)) {
+            if ((jenisSoal === 'pilihan_ganda' || jenisSoal === 'pilihan_ganda_multiple') && Array.isArray(q.options)) {
               for (let j = 0; j < q.options.length; j++) {
                 const opt = q.options[j];
                 const label = opt.label || opt.label_opsi || String.fromCharCode(65 + j);
@@ -702,6 +718,65 @@ export async function closeQuiz(req, res) {
     res.status(500).json({
       success: false,
       message: 'Terjadi kesalahan saat menutup kuis',
+      data: null
+    });
+  }
+}
+
+// Update quiz status freely between draft, published, and closed (teacher only)
+export async function updateQuizStatus(req, res) {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    const teacherId = req.user.id_user;
+
+    if (!['draft', 'published', 'closed'].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status tidak valid. Pilihan: draft, published, atau closed',
+        data: null
+      });
+    }
+
+    const quiz = await queryOne(
+      'SELECT q.id_kuis, q.status, c.id_pengajar FROM quizzes q JOIN classes c ON q.id_kelas = c.id_kelas WHERE q.id_kuis = ?',
+      [id]
+    );
+
+    if (!quiz) {
+      return res.status(404).json({
+        success: false,
+        message: 'Kuis tidak ditemukan',
+        data: null
+      });
+    }
+
+    if (quiz.id_pengajar !== teacherId && req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Anda tidak memiliki akses untuk mengubah status kuis ini',
+        data: null
+      });
+    }
+
+    await query('UPDATE quizzes SET status = ? WHERE id_kuis = ?', [status, id]);
+
+    if (status === 'published' && quiz.status !== 'published') {
+      notifyQuizPublished(id).catch(() => {});
+    }
+
+    const statusText = status === 'published' ? 'dipublikasikan' : status === 'closed' ? 'ditutup' : 'diubah ke draft';
+
+    res.json({
+      success: true,
+      message: `Kuis berhasil ${statusText}`,
+      data: { id_kuis: Number(id), status }
+    });
+  } catch (error) {
+    console.error('Update quiz status error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan saat mengubah status kuis',
       data: null
     });
   }
