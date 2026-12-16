@@ -2,15 +2,38 @@ import { col, getNextSequence } from '../database/connection.js';
 import { compareAnswers } from '../utils/stringUtils.js';
 import { notifyQuizCompleted } from '../utils/notificationHelper.js';
 
+// Deterministic PRNG shuffle (seeded by attempt/question ID) so order stays consistent on resume/refresh
+function seededShuffle(array, seed) {
+  if (!Array.isArray(array) || array.length <= 1) return [...(array || [])];
+  const result = [...array];
+  let s = (Number(seed) || 1) >>> 0;
+  for (let i = result.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  // Guarantee at least one position changed when length > 1
+  const unchanged = result.every((item, idx) => item === array[idx]);
+  if (unchanged) {
+    return [...result.slice(1), result[0]];
+  }
+  return result;
+}
+
 // Shared helper to load quiz questions with options and optional student answers
-async function loadAttemptQuestions(quizId, attemptId = null) {
+async function loadAttemptQuestions(quizId, attemptId = null, options = {}) {
+  const { acak_soal = false, acak_opsi = false, loadSavedAnswers = Boolean(attemptId) } = options;
   const qzid = Number(quizId);
-  const qqList = await col('quiz_questions')
+  let qqList = await col('quiz_questions')
     .find({ id_kuis: qzid })
     .sort({ urutan: 1 })
     .toArray();
 
   if (qqList.length === 0) return [];
+
+  if (acak_soal && qqList.length > 1) {
+    qqList = seededShuffle(qqList, (attemptId || qzid) * 7919 + qzid);
+  }
 
   const questionIds = qqList.map((qq) => qq.id_soal);
 
@@ -23,7 +46,7 @@ async function loadAttemptQuestions(quizId, attemptId = null) {
       )
       .sort({ urutan: 1 })
       .toArray(),
-    attemptId
+    loadSavedAnswers && attemptId
       ? col('quiz_answers').find({ id_percobaan: Number(attemptId) }).toArray()
       : Promise.resolve([]),
   ]);
@@ -46,18 +69,25 @@ async function loadAttemptQuestions(quizId, attemptId = null) {
       const q = qMap.get(qq.id_soal);
       if (!q) return null;
 
-      let options = [];
+      let qOptions = [];
       if (
         q.jenis_soal === 'pilihan_ganda' ||
         q.jenis_soal === 'pilihan_ganda_multiple' ||
         q.jenis_soal === 'benar_salah'
       ) {
-        options = optMap.get(q.id_soal) || [];
-        if (options.length === 0 && q.jenis_soal === 'benar_salah') {
-          options = [
+        qOptions = optMap.get(q.id_soal) || [];
+        if (qOptions.length === 0 && q.jenis_soal === 'benar_salah') {
+          qOptions = [
             { id_opsi: 1, label_opsi: 'A', teks_opsi: 'Benar', urutan: 1 },
             { id_opsi: 2, label_opsi: 'B', teks_opsi: 'Salah', urutan: 2 },
           ];
+        }
+        if (
+          acak_opsi &&
+          qOptions.length > 1 &&
+          (q.jenis_soal === 'pilihan_ganda' || q.jenis_soal === 'pilihan_ganda_multiple')
+        ) {
+          qOptions = seededShuffle(qOptions, (attemptId || qzid) * 100003 + q.id_soal * 31);
         }
       }
 
@@ -68,8 +98,8 @@ async function loadAttemptQuestions(quizId, attemptId = null) {
         urutan: qq.urutan,
         pertanyaan: q.pertanyaan,
         jenis_soal: q.jenis_soal,
-        options,
-        ...(attemptId
+        options: qOptions,
+        ...(loadSavedAnswers && attemptId
           ? { student_answer: answersMap.has(qq.id_soal) ? answersMap.get(qq.id_soal) : null }
           : {}),
       };
@@ -163,7 +193,11 @@ export async function startQuizAttempt(req, res) {
           });
         }
       } else {
-        const questionsWithOptions = await loadAttemptQuestions(quizId, existingAttempt.id_percobaan);
+        const questionsWithOptions = await loadAttemptQuestions(quizId, existingAttempt.id_percobaan, {
+          acak_soal: Boolean(quiz.acak_soal),
+          acak_opsi: Boolean(quiz.acak_opsi),
+          loadSavedAnswers: true,
+        });
         const remainingSeconds = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000));
 
         return res.status(200).json({
@@ -177,8 +211,9 @@ export async function startQuizAttempt(req, res) {
             remaining_seconds: remainingSeconds,
             durasi_menit: quiz.durasi_menit,
             jumlah_soal: questionsWithOptions.length,
-            acak_soal: quiz.acak_soal,
-            acak_opsi: quiz.acak_opsi,
+            acak_soal: Boolean(quiz.acak_soal),
+            acak_opsi: Boolean(quiz.acak_opsi),
+            server_shuffled: true,
             batas_keluar: normalizedBatasKeluar,
             jumlah_keluar: Number(existingAttempt.jumlah_keluar || 0),
             resumed: true,
@@ -239,7 +274,11 @@ export async function startQuizAttempt(req, res) {
       updated_at: now,
     });
 
-    const questionsWithOptions = await loadAttemptQuestions(quizId);
+    const questionsWithOptions = await loadAttemptQuestions(quizId, attemptId, {
+      acak_soal: Boolean(quiz.acak_soal),
+      acak_opsi: Boolean(quiz.acak_opsi),
+      loadSavedAnswers: false,
+    });
 
     res.status(201).json({
       success: true,
@@ -252,8 +291,9 @@ export async function startQuizAttempt(req, res) {
         remaining_seconds: Math.max(0, Math.floor((waktuBatas.getTime() - now.getTime()) / 1000)),
         durasi_menit: quiz.durasi_menit,
         jumlah_soal: questionsWithOptions.length,
-        acak_soal: quiz.acak_soal,
-        acak_opsi: quiz.acak_opsi,
+        acak_soal: Boolean(quiz.acak_soal),
+        acak_opsi: Boolean(quiz.acak_opsi),
+        server_shuffled: true,
         batas_keluar: normalizedBatasKeluar,
         jumlah_keluar: 0,
         resumed: false,
@@ -314,7 +354,11 @@ export async function getCurrentAttempt(req, res) {
     }
 
     const quiz = await col('quizzes').findOne({ id_kuis: attempt.id_kuis });
-    const questionsWithData = await loadAttemptQuestions(attempt.id_kuis, attemptId);
+    const questionsWithData = await loadAttemptQuestions(attempt.id_kuis, attemptId, {
+      acak_soal: Boolean(quiz?.acak_soal),
+      acak_opsi: Boolean(quiz?.acak_opsi),
+      loadSavedAnswers: true,
+    });
     const remainingSeconds = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000));
 
     const normalizedBatasKeluar =
@@ -332,8 +376,9 @@ export async function getCurrentAttempt(req, res) {
         waktu_batas: attempt.waktu_batas,
         remaining_seconds: remainingSeconds,
         durasi_menit: quiz?.durasi_menit,
-        acak_soal: quiz?.acak_soal,
-        acak_opsi: quiz?.acak_opsi,
+        acak_soal: Boolean(quiz?.acak_soal),
+        acak_opsi: Boolean(quiz?.acak_opsi),
+        server_shuffled: true,
         batas_keluar: normalizedBatasKeluar,
         jumlah_keluar: Number(attempt.jumlah_keluar || 0),
         status: attempt.status,
