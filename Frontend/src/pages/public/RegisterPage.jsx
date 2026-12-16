@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { toast } from '../../components/ui/Toast';
-import { User, Mail, Lock, Eye, EyeOff, CheckCircle2, ArrowRight } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -186,7 +186,7 @@ export default function RegisterPage() {
               }
             />
 
-            <div className="pt-2">
+            <div className="pt-2 space-y-3">
               <Button
                 type="submit"
                 variant="primary"
@@ -197,6 +197,17 @@ export default function RegisterPage() {
                 iconPosition="right"
               >
                 Daftar Akun Baru
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                className="w-full"
+                icon={ArrowLeft}
+                onClick={() => navigate('/')}
+              >
+                Kembali ke Beranda
               </Button>
             </div>
           </form>

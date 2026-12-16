@@ -139,14 +139,18 @@ export default function QuestionCard({
       {/* Answer Options - Pilihan Ganda atau Benar/Salah */}
       {(options.length > 0) && (
         <div className="space-y-3">
-          {options.map((opt) => {
-            const isSelected = selectedAnswers.includes(String(opt.label_opsi).trim().toUpperCase());
+          {options.map((opt, index) => {
+            const canonicalLabel = String(opt.label_opsi).trim().toUpperCase();
+            const displayLabel = String.fromCharCode(65 + index);
+            const isSelected = selectedAnswers
+              .map((a) => String(a).trim().toUpperCase())
+              .includes(canonicalLabel);
 
             return (
               <button
-                key={opt.id_opsi || opt.label_opsi}
+                key={opt.id_opsi || canonicalLabel}
                 type="button"
-                onClick={() => handleOptionClick(opt.label_opsi)}
+                onClick={() => handleOptionClick(canonicalLabel)}
                 className={classNames(
                   'w-full text-left p-4 rounded-xl border-2 transition-all duration-200 flex items-center justify-between group shadow-sm',
                   isSelected
@@ -163,7 +167,7 @@ export default function QuestionCard({
                         : 'bg-slate-100 text-slate-700 group-hover:bg-purple-100 group-hover:text-purple-700'
                     )}
                   >
-                    {opt.label_opsi}
+                    {displayLabel}
                   </span>
                   <span
                     className={classNames(

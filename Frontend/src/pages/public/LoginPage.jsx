@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { toast } from '../../components/ui/Toast';
-import { Mail, Lock, Eye, EyeOff, Sparkles, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -145,6 +145,17 @@ export default function LoginPage() {
               iconPosition="right"
             >
               Masuk
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              className="w-full"
+              icon={ArrowLeft}
+              onClick={() => navigate('/')}
+            >
+              Kembali ke Beranda
             </Button>
           </form>
 
