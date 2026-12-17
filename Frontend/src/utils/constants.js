@@ -4,9 +4,6 @@ export const APP_DESCRIPTION = 'Platform Kuis & Pembelajaran Interaktif';
 export const STORAGE_KEYS = {
   TOKEN: 'teka_auth_token',
   REFRESH_TOKEN: 'teka_refresh_token',
-  USER: 'teka_user_profile',
-  THEME: 'teka_theme_mode',
-  QUIZ_STATE: 'teka_active_quiz',
 };
 
 export const ROLES = {

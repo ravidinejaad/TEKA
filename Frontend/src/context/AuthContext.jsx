@@ -1,24 +1,25 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authAPI, userAPI } from '../utils/api';
 import { STORAGE_KEYS } from '../utils/constants';
-import { storage } from '../utils/storage';
+import { storage, clearLegacyLocalStorage } from '../utils/storage';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => storage.get(STORAGE_KEYS.USER, null));
+  const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => storage.get(STORAGE_KEYS.TOKEN, null));
   const [loading, setLoading] = useState(true);
 
-  // Sync session on mount
+  // Sync session on mount & ensure localStorage stays clean
   useEffect(() => {
+    clearLegacyLocalStorage();
+
     async function initAuth() {
       const storedToken = storage.get(STORAGE_KEYS.TOKEN);
       if (storedToken) {
         try {
           const res = await userAPI.getProfile();
           if (res?.data) {
-            // Normalize user data structure
             const userData = {
               id: res.data.id_user || res.data.id,
               id_user: res.data.id_user || res.data.id,
@@ -28,14 +29,16 @@ export function AuthProvider({ children }) {
               role: res.data.role,
             };
             setUser(userData);
-            storage.set(STORAGE_KEYS.USER, userData);
+          } else {
+            storage.remove(STORAGE_KEYS.TOKEN);
+            storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
+            setUser(null);
+            setToken(null);
           }
         } catch (err) {
-          // If profile check fails, remove session
           console.warn('Session verification failed:', err);
           storage.remove(STORAGE_KEYS.TOKEN);
           storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
-          storage.remove(STORAGE_KEYS.USER);
           setUser(null);
           setToken(null);
         }
@@ -49,24 +52,21 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const res = await authAPI.login(email, password);
     if (res?.data) {
-      const { token, refreshToken, id_user, nama, email: userEmail, role } = res.data;
-      
-      // Normalize user data structure
+      const { token: newToken, refreshToken, id_user, nama, email: userEmail, role } = res.data;
+
       const userData = {
         id: id_user,
         id_user: id_user,
         nama: nama,
-        name: nama, // Alias for consistency
+        name: nama,
         email: userEmail,
         role: role,
       };
-      
-      storage.set(STORAGE_KEYS.TOKEN, token);
+
+      storage.set(STORAGE_KEYS.TOKEN, newToken);
       if (refreshToken) storage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
-      storage.set(STORAGE_KEYS.USER, userData);
-      setToken(token);
+      setToken(newToken);
       setUser(userData);
-      // Return userData dengan role untuk redirect logic
       return userData;
     }
     throw new Error(res?.message || 'Login gagal');
@@ -75,22 +75,20 @@ export function AuthProvider({ children }) {
   const register = async (nama, email, password) => {
     const res = await authAPI.register(nama, email, password);
     if (res?.data) {
-      const { token, refreshToken, id_user, nama: userName, email: userEmail, role } = res.data;
-      
-      // Normalize user data structure
+      const { token: newToken, refreshToken, id_user, nama: userName, email: userEmail, role } = res.data;
+
       const userData = {
         id: id_user,
         id_user: id_user,
         nama: userName,
-        name: userName, // Alias for consistency
+        name: userName,
         email: userEmail,
         role: role,
       };
-      
-      storage.set(STORAGE_KEYS.TOKEN, token);
+
+      storage.set(STORAGE_KEYS.TOKEN, newToken);
       if (refreshToken) storage.set(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
-      storage.set(STORAGE_KEYS.USER, userData);
-      setToken(token);
+      setToken(newToken);
       setUser(userData);
       return res.data;
     }
@@ -100,23 +98,19 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       await authAPI.logout();
-    } catch (e) {
+    } catch {
       // Ignore network errors on logout
     } finally {
       storage.remove(STORAGE_KEYS.TOKEN);
       storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
-      storage.remove(STORAGE_KEYS.USER);
+      clearLegacyLocalStorage();
       setUser(null);
       setToken(null);
     }
   };
 
   const updateUser = (updatedFields) => {
-    setUser((prev) => {
-      const updated = { ...prev, ...updatedFields };
-      storage.set(STORAGE_KEYS.USER, updated);
-      return updated;
-    });
+    setUser((prev) => ({ ...prev, ...updatedFields }));
   };
 
   const value = {
@@ -140,4 +134,3 @@ export function useAuth() {
   }
   return context;
 }
-

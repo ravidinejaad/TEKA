@@ -29,11 +29,11 @@ API.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     const originalRequest = error.config;
-    
+
     // Handle 401 expired token
     if (error.response?.status === 401 && !originalRequest._retry) {
       const refreshToken = storage.get(STORAGE_KEYS.REFRESH_TOKEN);
-      
+
       // If we have a refresh token, try refreshing once
       if (refreshToken && !originalRequest.url?.includes('/auth/refresh-token')) {
         originalRequest._retry = true;
@@ -51,14 +51,12 @@ API.interceptors.response.use(
           // Token refresh failed, clear session
           storage.remove(STORAGE_KEYS.TOKEN);
           storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
-          storage.remove(STORAGE_KEYS.USER);
           window.location.href = '/login';
           return Promise.reject(refreshErr);
         }
       } else {
         storage.remove(STORAGE_KEYS.TOKEN);
         storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
-        storage.remove(STORAGE_KEYS.USER);
       }
     }
 
@@ -172,20 +170,20 @@ export const adminAPI = {
   getTeacherRankings: (params) => API.get('/admin/teachers/rankings', { params }),
   getStudentActivity: (params) => API.get('/admin/students/activity', { params }),
   getHealth: () => API.get('/admin/health'),
-  
+
   // Users
   getAllUsers: (params) => API.get('/admin/users', { params }),
   createUser: (data) => API.post('/admin/users', data),
   updateUser: (id, data) => API.put(`/admin/users/${id}`, data),
   deleteUser: (id) => API.delete(`/admin/users/${id}`),
-  
+
   // Classes (Full CRUD)
   getAllClasses: (params) => API.get('/admin/classes', { params }),
   getClassMembers: (classId) => API.get(`/admin/classes/${classId}/members`),
   createClass: (data) => API.post('/admin/classes', data),
   updateClass: (id, data) => API.put(`/admin/classes/${id}`, data),
   deleteClass: (id) => API.delete(`/admin/classes/${id}`),
-  
+
   // Quizzes (Full CRUD + Publish/Close)
   getAllQuizzes: (params) => API.get('/admin/quizzes', { params }),
   createQuiz: (data) => API.post('/admin/quizzes', data),
@@ -193,7 +191,7 @@ export const adminAPI = {
   deleteQuiz: (id) => API.delete(`/admin/quizzes/${id}`),
   publishQuiz: (id) => API.put(`/admin/quizzes/${id}/publish`),
   closeQuiz: (id) => API.put(`/admin/quizzes/${id}/close`),
-  
+
   // Categories
   getAllCategories: (params) => API.get('/admin/categories', { params }),
   createCategory: (data) => API.post('/admin/categories', data),
@@ -219,7 +217,7 @@ export const teacherAPI = {
   getQuizzes: (params) => API.get('/teacher/quizzes', { params }),
   createQuiz: (data) => API.post('/teacher/quizzes', data),
   deleteQuiz: (id) => API.delete(`/teacher/quizzes/${id}`),
-  
+
   // Question import & template
   downloadTemplate: () => API.get('/teacher/questions/template', { responseType: 'blob' }),
   importQuestions: (formData) => API.post('/teacher/questions/import', formData, {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from './components/ui/Toast';
+import Loader from './components/ui/Loader';
 import { useAuth } from './context/AuthContext';
 
 // Context Providers
@@ -52,7 +53,11 @@ import NotificationsPage from './pages/NotificationsPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return <Loader fullScreen text="Memuat sesi akun..." />;
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -81,38 +86,38 @@ export default function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
-            
+
             {/* Notifications - Accessible for all authenticated users */}
-            <Route 
-              path="/notifications" 
+            <Route
+              path="/notifications"
               element={
                 <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
                   <NotificationsPage />
                 </ProtectedRoute>
-              } 
+              }
             />
 
             {/* Quiz Play & Result (accessible after starting quiz) */}
-            <Route 
-              path="/quiz/play/:attemptId" 
+            <Route
+              path="/quiz/play/:attemptId"
               element={
                 <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
                   <QuizPlayPage />
                 </ProtectedRoute>
-              } 
+              }
             />
-            <Route 
-              path="/quiz/result/:attemptId" 
+            <Route
+              path="/quiz/result/:attemptId"
               element={
                 <ProtectedRoute allowedRoles={['student', 'teacher', 'admin']}>
                   <QuizResultPage />
                 </ProtectedRoute>
-              } 
+              }
             />
 
             {/* Student Dashboard Routes */}
-            <Route 
-              path="/dashboard" 
+            <Route
+              path="/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['student']}>
                   <DashboardLayout />
@@ -127,8 +132,8 @@ export default function App() {
             </Route>
 
             {/* Student Browse Quizzes - Use DashboardLayout */}
-            <Route 
-              path="/quizzes" 
+            <Route
+              path="/quizzes"
               element={
                 <ProtectedRoute allowedRoles={['student']}>
                   <DashboardLayout />
@@ -140,8 +145,8 @@ export default function App() {
             </Route>
 
             {/* Admin Dashboard Routes */}
-            <Route 
-              path="/admin" 
+            <Route
+              path="/admin"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminLayout />
@@ -156,8 +161,8 @@ export default function App() {
             </Route>
 
             {/* Teacher Dashboard Routes */}
-            <Route 
-              path="/teacher" 
+            <Route
+              path="/teacher"
               element={
                 <ProtectedRoute allowedRoles={['teacher']}>
                   <AdminLayout />

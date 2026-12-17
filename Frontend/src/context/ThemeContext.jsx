@@ -1,15 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { STORAGE_KEYS } from '../utils/constants';
-import { storage } from '../utils/storage';
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => storage.get(STORAGE_KEYS.THEME, 'light'));
+  const [theme, setTheme] = useState('light');
   const [enableParallax, setEnableParallax] = useState(true);
 
   useEffect(() => {
-    // Check reduced motion preference
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const handleMotionChange = () => {
       setEnableParallax(!mediaQuery.matches && window.innerWidth >= 768);
@@ -32,7 +29,6 @@ export function ThemeProvider({ children }) {
     } else {
       root.classList.remove('dark');
     }
-    storage.set(STORAGE_KEYS.THEME, theme);
   }, [theme]);
 
   const toggleTheme = () => {
@@ -53,4 +49,3 @@ export function useTheme() {
   }
   return context;
 }
-
